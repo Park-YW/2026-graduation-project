@@ -1,0 +1,120 @@
+{
+  "position_max_abs_error_per_iteration_m": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "python_crossings": [
+    {
+      "iteration0": 12,
+      "group0": 7,
+      "constraint0": 3653,
+      "type": "strain",
+      "vertex0": 1463,
+      "before_sdf_m": 1.835265611341676e-06,
+      "after_sdf_m": -3.403358466530515e-05
+    },
+    {
+      "iteration0": 13,
+      "group0": 5,
+      "constraint0": 3639,
+      "type": "strain",
+      "vertex0": 1440,
+      "before_sdf_m": 3.857806907408038e-06,
+      "after_sdf_m": -1.177582220705472e-05
+    },
+    {
+      "iteration0": 13,
+      "group0": 11,
+      "constraint0": 7933,
+      "type": "bend",
+      "vertex0": 1440,
+      "before_sdf_m": 4.634636850639278e-06,
+      "after_sdf_m": -4.334489164967365e-07
+    },
+    {
+      "iteration0": 17,
+      "group0": 15,
+      "constraint0": 11430,
+      "type": "bend",
+      "vertex0": 1460,
+      "before_sdf_m": 1.452306124050004e-06,
+      "after_sdf_m": -1.4534596033070603e-05
+    },
+    {
+      "iteration0": 20,
+      "group0": 10,
+      "constraint0": 7858,
+      "type": "bend",
+      "vertex0": 1432,
+      "before_sdf_m": 4.12186145564862e-06,
+      "after_sdf_m": -3.4286461929420187e-09
+    },
+    {
+      "iteration0": 20,
+      "group0": 13,
+      "constraint0": 7912,
+      "type": "bend",
+      "vertex0": 1432,
+      "before_sdf_m": 1.1732897729828276e-06,
+      "after_sdf_m": -4.528978536998211e-06
+    },
+    {
+      "iteration0": 20,
+      "group0": 18,
+      "constraint0": 7920,
+      "type": "bend",
+      "vertex0": 1432,
+      "before_sdf_m": 3.78117250886823e-06,
+      "after_sdf_m": -2.153875861834006e-06
+    }
+  ],
+  "python_contact_count": 85,
+  "native": {
+    "position_bitwise_equal": true,
+    "velocity_bitwise_equal": true,
+    "sdf_bitwise_equal": true
+  },
+  "python_position_max_abs_error": 0.0,
+  "python_velocity_max_abs_error": 3.910064697265625e-05,
+  "python_sdf_max_abs_error": 0.0,
+  "python_initial_sdf_max_abs_error_m": 0.0,
+  "contact_vertex_sets_equal": true,
+  "native_effective_friction": [
+    0.3000000119
+  ],
+  "predicted_inside_vertices": [
+    1298
+  ],
+  "final_inside_vertices": [
+    1432,
+    1440,
+    1460,
+    1463
+  ],
+  "constraint_crossing_events_equal": true,
+  "velocity_tolerance_m_per_s": 0.0001,
+  "all_checks_pass": true
+}

@@ -1,0 +1,16 @@
+# Local runtime copies are retained on disk; source and reproducibility data are versioned.
+MADYPG/.vs/
+MADYPG/__pycache__/
+MADYPG/bin/
+MADYPG/build*/
+MADYPG/debug_runs/
+MADYPG/debug_output/
+MADYPG/projection_gui_100/
+MADYPG/projection_gui_validation/
+MADYPG/projection_validation/
+MADYPG/backups/
+MADYPG/*.log
+**/__pycache__/
+experiments/**/build/
+experiments/**/*.log
+experiments/**/results/

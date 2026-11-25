@@ -50,6 +50,12 @@ class YarnMapper {
   // update the mesh animation, and animate yarns accordingly
   // local mechanics-aware deformation and embedded mapping
   void step();
+  void saveDebugData(const std::string& dir);
+  struct DebugSummary {
+    bool available=false;
+    size_t clothInside=0, clothValid=0, yarnInside=0, yarnValid=0, nonfinite=0;
+    double clothMin=0, yarnMin=0;
+  } debugSummary;
 
   // cpu implementation of local deformation
   void deform_reference(const Mesh& mesh);

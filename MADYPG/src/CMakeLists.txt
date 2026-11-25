@@ -12,6 +12,13 @@ if(MSVC)
 else()
   add_compile_options(-Wall)
 endif()
+
+# Explicit opt-in CPU forensic target; does not require a graphics context.
+option(MADYPG_COLLISION_PROBE "Build CPU collision evidence runner" OFF)
+if(MADYPG_COLLISION_PROBE)
+  add_executable(collision_probe collision_probe.cpp mesh/PBDConstraints.cpp)
+  target_link_libraries(collision_probe PRIVATE pbd cnpy Eigen3::Eigen)
+endif()
 set(FILESYSTEM_LIBRARY "")
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
   set(FILESYSTEM_LIBRARY stdc++fs)

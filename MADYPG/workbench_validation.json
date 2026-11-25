@@ -1,0 +1,13 @@
+{
+  "capture_frames": [
+    0,
+    3,
+    7,
+    12
+  ],
+  "replay_arrays_identical": 60,
+  "statistics_verified": true,
+  "source_run": "debug_runs/workbench_test_1793322135_a",
+  "replay_run": "debug_runs/workbench_test_1793322135_replay",
+  "visible_windows_opened": false
+}

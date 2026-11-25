@@ -120,13 +120,14 @@ namespace cnpy {
             true_data_shape = shape;
         }
 
+        if (!fp) throw std::runtime_error("Cannot open NPY output: " + fname);
         std::vector<char> header = create_npy_header<T>(true_data_shape);
         size_t nels = std::accumulate(shape.begin(),shape.end(),1,std::multiplies<size_t>());
 
         fseek(fp,0,SEEK_SET);
         fwrite(&header[0],sizeof(char),header.size(),fp);
         fseek(fp,0,SEEK_END);
-        fwrite(data,sizeof(T),nels,fp);
+        if (fwrite(data,sizeof(T),nels,fp) != nels) { fclose(fp); throw std::runtime_error("NPY write failed: " + fname); }
         fclose(fp);
     }
 

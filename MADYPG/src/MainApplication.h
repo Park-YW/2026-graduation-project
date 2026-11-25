@@ -1,4 +1,4 @@
-#ifndef __MAINAPPLICATION__H__
+﻿#ifndef __MAINAPPLICATION__H__
 #define __MAINAPPLICATION__H__
 
 #include <Corrade/Containers/Optional.h>
@@ -27,6 +27,7 @@
 #include <Magnum/Trade/ImageData.h>
 #include <Magnum/Trade/MeshData.h>
 #include <imgui.h>
+#include <Magnum/Shaders/Flat.h>
 
 #include <Magnum/ImGuiIntegration/Context.hpp>
 #include <memory>
@@ -60,6 +61,40 @@ class MainApplication : public Platform::Application {
 
  private:
   void drawEvent() override;
+  void saveDebugSnapshot();
+  void drawDebugWorkbench();
+  void prepareCollisionOverlay();
+  void updateYarnCollisionOverlay();
+  bool _showYarnCollision=true;
+  int _yarnCollisionFrame=-1;
+  size_t _yarnCollisionInside=0, _yarnCollisionContact=0, _yarnCollisionUnknown=0;
+  Shaders::Flat3D _yarnCollisionShader{NoCreate};
+  GL::Buffer _yarnCollisionVertices{NoCreate}, _yarnCollisionIndices{NoCreate};
+  GL::Mesh _yarnCollisionMesh{NoCreate};
+  bool _showCollision=false, _collisionReady=false;
+  double _collisionTolerance=0.005;
+  Shaders::Flat3D _collisionShader{NoCreate};
+  GL::Buffer _collisionSurfaceBuffer{NoCreate}, _collisionBoundaryBuffer{NoCreate};
+  GL::Mesh _collisionSurface{NoCreate}, _collisionBoundary{NoCreate};
+  void beginDebugSession();
+  void writeDebugConfig();
+  std::string captureDirectory() const;
+  bool _debugMode = true, _hiddenDebug = false, _batchMode = false;
+  bool _autoCapture = true, _captureInitial = true, _renderDirty = true;
+  int _runUntil = -1, _runCount = 100, _sessionIndex = -1;
+  int _sequenceStart = 1, _draftSequenceStart = 1;
+  int _physicsSequence = 0, _draftSequenceIndex = 0;
+  int _debugIterations = 25, _draftIterations = 25;
+  float _draftForce = 0, _draftDt = 0.001f, _draftFriction = 0.1f;
+  std::vector<int> _captureFrames;
+  std::string _sessionDir, _configStatus;
+
+  int _debugFrames = 300, _saveEvery = 10, _saveSequence = 0;
+  float _guiForce = 0;
+  int _selectedScene = -1;
+  float _debugForce = 0, _debugDt = 0.001f, _debugFriction = 0.1f;
+  std::string _outputDir = "debug_output", _saveStatus;
+
 
   void viewportEvent(ViewportEvent &event) override;
 

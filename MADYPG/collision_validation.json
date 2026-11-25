@@ -1,0 +1,17 @@
+{
+  "tolerance": 0.00499999988824,
+  "surface_vertices": 28592,
+  "boundary_vertices": 32892,
+  "surface_max_endpoint_error": 5.55771352441e-06,
+  "boundary_max_endpoint_error": 2.85631715934e-06,
+  "xray": true,
+  "contour_spacing": 0.01,
+  "sample_spacing": 0.005,
+  "output": "debug_runs/collision_test_1793325534",
+  "yarn_classification_verified_frames": [
+    0,
+    2
+  ],
+  "yarn_offscreen_draw_verified": true,
+  "overlay_on_off_identical_arrays": 30
+}

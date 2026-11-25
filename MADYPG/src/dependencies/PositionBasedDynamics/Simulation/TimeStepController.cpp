@@ -1,4 +1,4 @@
-#include "TimeStepController.h"
+﻿#include "TimeStepController.h"
 #include "Simulation/TimeManager.h"
 #include "PositionBasedDynamics/PositionBasedRigidBodyDynamics.h"
 #include "PositionBasedDynamics/TimeIntegration.h"
@@ -67,6 +67,11 @@ void TimeStepController::initParameters()
 
 void TimeStepController::step(SimulationModel &model)
 {
+	stepWithProjectionHook(model, {});
+}
+
+void TimeStepController::stepWithProjectionHook(SimulationModel &model, const ProjectionHook& hook)
+{
 	START_TIMING("simulation step");
 	TimeManager *tm = TimeManager::getCurrent ();
 	const Real h = tm->getTimeStepSize();
@@ -118,7 +123,8 @@ void TimeStepController::step(SimulationModel &model)
 	}
 
 	START_TIMING("position constraints projection");
-	positionConstraintProjection(model);
+	if (hook) hook(0);
+	positionConstraintProjection(model, hook);
 	STOP_TIMING_AVG;
 
 	#pragma omp parallel if(numBodies > MIN_PARALLEL_SIZE) default(shared)
@@ -225,7 +231,7 @@ void TimeStepController::reset()
 	m_maxIterationsV = 5;
 }
 
-void TimeStepController::positionConstraintProjection(SimulationModel &model)
+void TimeStepController::positionConstraintProjection(SimulationModel &model, const ProjectionHook& hook)
 {
 	m_iterations = 0;
 
@@ -268,6 +274,7 @@ void TimeStepController::positionConstraintProjection(SimulationModel &model)
 		}
 
 		m_iterations++;
+		if (hook) hook(m_iterations);
 	}
 }
 

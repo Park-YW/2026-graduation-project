@@ -1,0 +1,1 @@
+{"time":0,"dt":0.0010000000475,"substeps":1,"iterations":25,"friction":0.10000000149,"contact_stiffness":3000,"bending_stiffness":0.0500000007451,"simulation_method":4,"bending_method":2,"stiffness":[0.10000000149,0.10000000149,0.10000000149],"gravity":[0,-25,0]}

@@ -1,8 +1,9 @@
-#ifndef __TIMESTEPCONTROLLER_h__
+﻿#ifndef __TIMESTEPCONTROLLER_h__
 #define __TIMESTEPCONTROLLER_h__
 
 #include "Common/Common.h"
 #include "TimeStep.h"
+#include <functional>
 #include "SimulationModel.h"
 #include "CollisionDetection.h"
 
@@ -29,7 +30,8 @@ namespace PBD
 
 		virtual void initParameters();
 		
-		void positionConstraintProjection(SimulationModel &model);
+		using ProjectionHook = std::function<void(unsigned int)>;
+		void positionConstraintProjection(SimulationModel &model, const ProjectionHook& hook);
 		void velocityConstraintProjection(SimulationModel &model);
 
 
@@ -38,6 +40,7 @@ namespace PBD
 		virtual ~TimeStepController(void);
 
 		virtual void step(SimulationModel &model);
+		void stepWithProjectionHook(SimulationModel &model, const ProjectionHook& hook);
 		virtual void reset();
 	};
 }

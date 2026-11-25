@@ -1,0 +1,52 @@
+MADYPG 디버깅 작업 안내
+
+실행 흐름 (코드에서 확인)
+exec.py는 빌드·실행 보조 스크립트다. 물리 시뮬레이션을 Python에서 계산하지 않는다.
+MainApplication.cpp: drawEvent -> YarnMapper::step.
+mesh/PBDSimulation.cpp: CPU PBD 물리 시뮬레이션, 천 위치 갱신.
+yarns/YarnMapper.cpp: 천의 deformation gradient, strain 계산 후 GPU 버퍼로 전달.
+yarns/shaders/DeformShader: 사전 계산 DB를 이용한 실의 국소 변형 (compute shader).
+yarns/shaders/ShellMapShader: 변형된 실을 천 위의 세계 좌표로 배치 (compute shader).
+render/shaders/YarnShader.cpp: vertex + geometry + fragment shader 사용.
+실 중심선 정점 전체를 전달한다. 단순한 사각형 네 정점만 보내는 구조가 아니다.
+geometry shader는 중심선으로부터 렌더링 기하를 만든다.
+
+실행
+bin/mesh2yarns_debug.exe : 기본 GUI
+bin/mesh2yarns_debug.exe 3 : 양말 GUI
+bin/mesh2yarns_debug.exe --debug --scene=3 --force=1 --dt=0.001 --friction=0.1 --frames=300 --save-every=10 --outputdir=debug_runs/my_run
+반드시 이 폴더를 작업 디렉터리로 실행한다. 옵션은 --이름=값 형태다.
+출력 폴더는 실행마다 새로운 이름을 사용한다. 기존 결과를 덮어쓰지 않는다.
+디버그 모드는 장면 3만 지원하며 지정 프레임에서 자동 종료한다.
+GUI의 Debug capture 창에서 Pause/Resume, Save snapshot 사용.
+디버그 힘은 각 시뮬레이션 단계 직전에 적용한다. GUI 슬라이더의 힘 적용은 기존 흐름을 유지한다.
+force는 힘 벡터 자체가 아니라 기존 슬라이더 배율이며 벡터는 (3*force, 0.5*force, 0)다.
+
+저장 데이터
+metadata.json: 표시 프레임, 디버그 여부, 힘 배율, dt, 마찰, 장면.
+physics.json: 실제 물리 시간, 초기화된 시뮬레이션 설정.
+초기화 시 이미 1번 step이 수행되므로 표시 프레임을 물리 시간으로 오인하지 말 것.
+yarn.npy: x,y,z,t,arc,d1x,d1y,d1z,u,v,local_radius (N,11).
+yarn_indices.npy: 중심선 연결 인덱스. uint32 최댓값은 primitive restart 구분자.
+mesh_position.npy / mesh_faces.npy / mesh_uv.npy: 천 위치, 삼각형, 재료 좌표.
+face_deformation.npy / vertex_deformation.npy: F11,F21,F31,F12,F22,F32.
+face_strain.npy / vertex_strain.npy: Ixx,Ixy,Iyy,IIxx,IIxy,IIyy.
+vertex_normal.npy: 정점 법선.
+particle_velocity.npy / particle_mass.npy / force_vertices.npy: 속도, 질량, 힘 적용 정점.
+저장은 동기식이며 GPU readback 시간이 포함된다. 저장 중 FPS를 순수 계산 성능으로 해석하지 말 것.
+
+분석
+python analyze.py debug_runs/my_run
+Debug_Analysis.ipynb에서 폴더를 선택해 속도와 위치 변화가 큰 정점을 조사.
+현재 스냅샷은 분석용이며 완전한 시뮬레이터 체크포인트/상태 복원 기능은 아니다.
+Δq 중간 결과와 충돌 접촉/SDF 내부 정보는 아직 저장하지 않는다.
+뚫림·떨림을 확정하려면 당시의 정확한 설정/프레임과 충돌 거리 분석이 추가로 필요하다.
+물리 알고리즘 변경은 원인 확인 후 진행한다.
+
+빌드
+복사본의 src를 복사본 build에 컴파일한다. 기존 MADYPG/vcpkg의 설치된 라이브러리를 참조한다.
+원본 소스에는 변경하지 않는다. 의존성까지 독립된 배포 패키지는 아니다.
+
+백그라운드 실행: --debug --hidden 옵션을 함께 사용한다. 창 생성/화면 렌더링을 생략하고 OpenGL 계산 컨텍스트만 유지한다.
+cloth_sdf.npy, yarn_sdf.npy: 정적 발 SDF에 대한 부호 거리. 음수는 내부. 1e100 이상은 영역 밖으로 제외. 실은 중심선 기준이며 렌더링 반지름을 뺀 표면 거리는 아니다.
+초기화 step은 YarnMapper 초기화 호출을 의미한다. 실제 물리 시간은 physics.json의 time을 사용한다.

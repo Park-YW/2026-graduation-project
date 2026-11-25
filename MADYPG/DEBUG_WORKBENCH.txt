@@ -1,0 +1,68 @@
+MADYPG Debug Workbench
+
+시작: run_debug_gui.cmd
+인자 없이 bin/mesh2yarns_debug.exe를 실행해도 같은 디버깅 GUI가 열린다.
+실행 작업 디렉터리는 이 폴더여야 하므로 run_debug_gui.cmd 사용을 권장한다.
+장면 3(양말)을 초기화한 뒤 정지 상태로 시작한다.
+기존 원본 GUI는 bin/mesh2yarns.exe와 run_sock.cmd로 보존되어 있다.
+
+조작
+Resume/P/Space: 실행 또는 정지.
+Step 1/S: 정확히 한 프레임 진행하고 정지.
+Frames to run + Run N frames: 지정한 수만큼 진행하고 정지.
+Reset same settings/R: 동일 조건으로 처음부터 시작. 새 run 폴더 생성.
+Force / Time step / Friction / Solver iterations 입력 후 Apply + reset: 새 실험으로 적용.
+Active 값이 실제 적용된 값이다. 입력 중인 값은 Apply 전까지 계산에 영향을 주지 않는다.
+Automatic capture: 자동 저장 켜기/끄기.
+Capture every N frames: 주기 저장.
+Save current state: 현재 상태 저장. 같은 프레임을 반복 저장해도 덮어쓰지 않는다.
+초기 상태(frame 0)와 구간 실행 마지막 프레임도 자동 저장한다.
+오른쪽 Render Options는 표시 설정이며 물리 설정과 분리되어 있다.
+
+저장
+기본 경로: debug_runs/session_<고유번호>/run_0000, run_0001, ...
+run_config.json: 재현용 설정.
+timeline.csv: 프레임별 천/실 침투 수, 유효 표본 수, 최소 부호 거리, 비유한 위치 개수.
+snapshot_*/metadata.json: 저장 프레임 및 설정.
+snapshot_*/mapper_0/*.npy: 위치, 속도, 질량, 변형 행렬/변형률, SDF 거리 등.
+화면의 Last saved state는 마지막 저장 시점의 통계이며 매 프레임의 실시간 통계가 아니다.
+SDF < 0은 샘플링한 발 내부. 격자 밖 값은 제외하고, 실은 중심선 거리 기준이다.
+
+백그라운드 실행 (창/포커스 없음)
+bin/mesh2yarns_debug.exe --debug --hidden --force=2.2 --dt=0.001 --friction=0.1 --iterations=25 --frames=1000 --save-every=50 --outputdir=debug_runs/new_run
+특정 프레임만 지정: --capture-frames=10,20,50
+특정 프레임을 지정해도 초기 frame 0과 종료 프레임은 함께 저장한다.
+GUI는 종료 프레임에 도달해도 닫히지 않으며, 배치 실행은 --frames에서 자동 종료한다.
+
+재현
+python replay.py debug_runs/<session>/run_0000/run_config.json debug_runs/replayed_run
+재실행은 항상 숨김 모드이며 출력 폴더는 새 이름이어야 한다.
+이 기능은 초기 상태부터 같은 파라미터로 다시 계산한다. 저장한 솔버 상태를 그대로 복원하는 기능은 아니다.
+GUI에서 마지막 저장 프레임까지 재현한다. 수동 저장 시점의 간격 자체는 원래와 다를 수 있다.
+
+분석: Debug_Analysis.ipynb 또는 analyze.py
+빌드: build_debug.ps1 (기존 MADYPG/vcpkg 라이브러리 참조)
+이전 변경 전 소스: backups/pre_workbench
+
+슬라이더 및 충돌 경계 표시
+힘 배율: 0~5 / 시간 간격: 0.0001~0.005초 / 마찰: 0~1 / 반복 횟수: 1~100.
+슬라이더 변경 후 '설정 적용 + 초기화'를 누르면 새 실험에 적용된다.
+'충돌 기준 표시 (Collision)' 버튼: 파란색은 장애물 SDF=0, 주황색은 접촉 여유 거리 SDF=5mm.
+실제 충돌용 SDF와 실제 tolerance 값을 읽어 생성한다. 원본 오브젝트 메시를 단순히 복제한 표시가 아니다.
+10mm 간격의 단면에서 5mm 격자로 표본을 추출해 경계선을 근사한다. 선 끝점은 SDF 이분 탐색으로 보정한다.
+단면선 사이의 작은 형상은 생략될 수 있다. 가려진 경계도 보이도록 투시 표시한다.
+주황 경계 안쪽은 접촉 검사를 수행하는 영역으로, 실제 발 내부 침투(SDF<0)와 구분해야 한다.
+표시를 끄면 기본 화면으로 돌아오며 물리 시뮬레이션에는 영향을 주지 않는다.
+첫 표시 때만 경계를 생성해 저장하며 초기화 시 다시 계산한다.
+추출된 선: collision_surface.npy, collision_boundary.npy. 두 정점씩 한 선분이다.
+검증용 숨김 실행: --debug --hidden --collision-overlay
+
+실 중심선 충돌 표시
+'충돌 기준 표시'를 켜면 실 중심선 색상 표시도 기본으로 켜진다.
+'실 중심선 충돌 상태 표시' 체크박스로 실 표시만 별도로 끄고 켤 수 있다.
+빨강: SDF < 0, 발 내부. 노랑: 0 <= SDF < tolerance, 접촉 여유 영역.
+초록: SDF >= tolerance. 회색: SDF 격자 밖으로 판정 불가.
+정점에서 계산한 색상을 선분에 보간한다. 렌더링에 쓰이는 중심선 연결과 동일한 연결을 사용한다.
+실 반지름, 실의 표면 충돌, 실끼리의 충돌을 나타내는 것은 아니다. 물리적 충돌 보정도 추가하지 않는다.
+실행 중 현재 프레임의 GPU 좌표로 갱신하고, 정지 상태에서는 캐시를 재사용한다.
+표시가 켜진 동안 GPU 좌표 읽기와 CPU 거리 계산 비용이 발생한다.

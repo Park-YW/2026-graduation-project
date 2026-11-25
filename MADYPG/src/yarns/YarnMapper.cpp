@@ -856,3 +856,51 @@ void YarnMapper::dbg_compare_nsamples() {  // copy of deform_reference current
 
   dbg_compare_keep_uv = true;
 }
+void YarnMapper::saveDebugData(const std::string& dir) {
+  debugSummary = DebugSummary{};
+  Magnum::GL::Renderer::finish();
+  if (!export2npy(dir + "/yarn.npy", dir + "/yarn_indices.npy"))
+    throw std::runtime_error("Yarn mapper is not initialized");
+  auto& mesh = m_meshProvider->getMesh();
+  auto save = [&](const char* name, auto& buffer, size_t width) {
+    const auto& v=buffer.cpu();
+    cnpy::npy_save(dir + "/" + name + ".npy", reinterpret_cast<const float*>(v.data()), {v.size(),width}, "w");
+  };
+  save("mesh_position",mesh.X,3); save("mesh_uv",mesh.U,2);
+  save("face_deformation",mesh.defF,6); save("vertex_deformation",mesh.vertex_defF,6);
+  save("face_strain",mesh.strains,6); save("vertex_strain",mesh.vertex_strains,6);
+  save("vertex_normal",mesh.vertex_normals,3);
+  const auto& faces=mesh.F.cpu();
+  cnpy::npy_save(dir + "/mesh_faces.npy", reinterpret_cast<const uint32_t*>(faces.data()), {faces.size(),size_t(3)}, "w");
+  if (auto pbd=std::dynamic_pointer_cast<PBDSimulation>(m_meshProvider)) {
+    pbd->saveDebugData(dir);
+    const auto& vertices=m_soup.get_Xws().cpu();
+    std::vector<double> distances(vertices.size());
+    for(size_t i=0;i<vertices.size();++i) {
+      const auto& v=vertices[i]; distances[i]=pbd->obstacleDistance(v.x,v.y,v.z);
+    }
+    cnpy::npy_save(dir+"/yarn_sdf.npy",distances.data(),{distances.size()},"w");
+    std::vector<bool> active(vertices.size(),false);
+    for(auto i:m_soup.getIndexBuffer().cpu()) if(i<active.size()) active[i]=true;
+    double cmin=std::numeric_limits<double>::max(), ymin=cmin;
+    for(const auto& v:mesh.X.cpu()) {
+      if(!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z)) {++debugSummary.nonfinite;continue;}
+      const double d=pbd->obstacleDistance(v.x,v.y,v.z);
+      if(std::isfinite(d)&&d<1e100) {
+        ++debugSummary.clothValid; if(d<0) ++debugSummary.clothInside; cmin=std::min(cmin,d);
+      }
+    }
+    for(size_t i=0;i<vertices.size();++i) if(active[i]) {
+      const auto& v=vertices[i];
+      if(!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z)) {++debugSummary.nonfinite;continue;}
+      const double d=distances[i];
+      if(std::isfinite(d)&&d<1e100) {
+        ++debugSummary.yarnValid; if(d<0) ++debugSummary.yarnInside; ymin=std::min(ymin,d);
+      }
+    }
+    debugSummary.clothMin=debugSummary.clothValid?cmin:0;
+    debugSummary.yarnMin=debugSummary.yarnValid?ymin:0;
+    debugSummary.available=true;
+
+  }
+}

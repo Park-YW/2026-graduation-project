@@ -1,4 +1,4 @@
-#include <imgui.h>
+﻿#include <imgui.h>
 #include <imgui_stdlib.h>
 #include "MainApplication.h"
 
@@ -6,6 +6,13 @@
 
 #include <iomanip>
 #include <sstream>
+#include <fstream>
+#include <cmath>
+#include <stdexcept>
+#include <chrono>
+#include <cstdlib>
+#include <cnpy/cnpy.h>
+#include <algorithm>
 
 using namespace Magnum;
 using namespace Math::Literals;
@@ -58,13 +65,13 @@ bool TextBrowser(const std::string &label, ImGui::FileBrowser &browser,
     onChange();
     ImGui::PopItemWidth();
     ImGui::SameLine();
-    ImGui::Button("Browse");
+    ImGui::Button(u8"찾기");
     ImGui::PopID();
     return true;
   }
   ImGui::PopItemWidth();
   ImGui::SameLine();
-  if (ImGui::Button("Browse")) {
+  if (ImGui::Button(u8"찾기")) {
     browser.SetPwd(std::filesystem::path(txt).parent_path());
     browser.Open();
   }
@@ -146,6 +153,14 @@ void MainApplication::reset_simulation() {
   _meshdrawables.clear();
   _obsmeshdrawables.clear();
   for (auto &settings : _yarnMapperSettings) {
+    if (_debugMode) {
+      settings.pbd_settings.timestep = _debugDt;
+      settings.pbd_settings.friction = _debugFriction;
+      settings.pbd_settings.iterations = _debugIterations;
+      settings.pbd_settings.physicsSequence = _physicsSequence;
+      settings.pbd_settings.sequenceStart = _sequenceStart;
+      settings.repeat_frame = false;
+    }
     // generate, copy settings, initialize yarnmapper
     _yarnMappers.emplace_back(std::make_shared<YarnMapper>());
     auto ym        = _yarnMappers.back();
@@ -168,7 +183,14 @@ void MainApplication::reset_simulation() {
     }
   }
 
+  _collisionReady = false;
+  _yarnCollisionFrame = -1;
   _frame = 0;
+  _single_step = false;
+  _paused = !_batchMode;
+  _runUntil = -1;
+  _renderDirty = true;
+  if (_debugMode) beginDebugSession();
 }
 
 MainApplication::MainApplication(const Arguments &arguments)
@@ -183,10 +205,62 @@ MainApplication::MainApplication(const Arguments &arguments)
 
   // parse arguments
   int select_scene = -1;
-  if (arguments.argc > 1) {
-    select_scene = atoi(arguments.argv[1]);
+  bool hidden = false, outputSpecified = false;
+  for (int i = 1; i < arguments.argc; ++i) {
+    std::string a(arguments.argv[i]);
+    auto eq = a.find('=');
+    auto key = a.substr(0, eq);
+    auto val = eq == std::string::npos ? std::string() : a.substr(eq+1);
+    if (a == "--collision-overlay") _showCollision = true;
+    else if (a == "--hidden") hidden = true;
+    else if (a == "--debug") _batchMode = true;
+    else if (key == "--outputdir") { _outputDir = val; outputSpecified = true; }
+    else if (key == "--sequence-start") _sequenceStart = std::stoi(val);
+    else if (key == "--physics-sequence") _physicsSequence = std::stoi(val);
+    else if (key == "--iterations") _debugIterations = std::stoi(val);
+    else if (key == "--capture-frames") {
+      std::istringstream values(val); std::string frame;
+      while (std::getline(values,frame,',')) {
+        const int f = std::stoi(frame);
+        if (f < 0) throw std::runtime_error("Capture frames must be non-negative");
+        _captureFrames.push_back(f);
+      }
+    }
+    else if (key == "--frames") _debugFrames = std::stoi(val);
+    else if (key == "--save-every") _saveEvery = std::stoi(val);
+    else if (key == "--force") _debugForce = std::stof(val);
+    else if (key == "--dt") _debugDt = std::stof(val);
+    else if (key == "--friction") _debugFriction = std::stof(val);
+    else if (key == "--scene") select_scene = std::stoi(val);
+    else if (a.size() && a[0] != '-') select_scene = std::stoi(a);
+    else throw std::runtime_error("Unknown argument: " + a);
+  }
+  if (_debugIterations < 1 || _debugIterations > 1000 || _debugFrames < 1 || _saveEvery < 1 || !std::isfinite(_debugDt) ||
+      _debugDt <= 0 || !std::isfinite(_debugForce) || !std::isfinite(_debugFriction) ||
+      _debugFriction < 0 || _outputDir.empty())
+    throw std::runtime_error("Invalid debug parameters");
+  if (!outputSpecified) {
+    const auto stamp=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    _outputDir = "debug_runs/session_" + std::to_string(stamp);
+  }
+  if (hidden) _batchMode = true;
+  if (_debugMode) {
+    if (select_scene == -1) select_scene = 3;
+    if (select_scene != 3) throw std::runtime_error("Debug mode currently supports sock scene 3 only");
+    if (std::filesystem::exists(_outputDir))
+      throw std::runtime_error("Choose a new output directory to preserve previous results");
   }  
 
+  if (hidden && !_debugMode) throw std::runtime_error("--hidden requires --debug");
+  _hiddenDebug = hidden;
+  _draftForce = _debugForce; _draftDt = _debugDt;
+  if (_physicsSequence < 0 || _physicsSequence > 16) throw std::runtime_error("Invalid physics sequence");
+  if (_sequenceStart < 1) throw std::runtime_error("Invalid sequence start");
+  _draftSequenceStart = _sequenceStart;
+  _draftSequenceIndex = _physicsSequence;
+  _draftFriction = _debugFriction; _draftIterations = _debugIterations;
+  _selectedScene = select_scene;
   /* Setup window */
   {
     const Vector2 dpiScaling = this->dpiScaling({});
@@ -194,13 +268,12 @@ MainApplication::MainApplication(const Arguments &arguments)
     // conf.setSize({1200, 800}, dpiScaling);
     // conf.setSize({1920, 1080}, dpiScaling);
     conf.setSize({1600, 1000}, dpiScaling);
-    conf.setTitle(
-            "Mechanics-Aware Deformation of Yarn Pattern Geometry [Sperl et "
-            "al. 2021]")
+    conf.setTitle("MADYPG Debug Workbench")
         .setSize(conf.size(), dpiScaling)
         .setWindowFlags(Configuration::WindowFlag::Maximized |
                         // Configuration::WindowFlag::Borderless |
                         Configuration::WindowFlag::Resizable);
+    if (hidden) conf.setWindowFlags(Configuration::WindowFlag::Hidden);
     GLConfiguration glConf;
     glConf.setSampleCount(0);
     if (!tryCreate(conf, glConf)) {
@@ -215,6 +288,20 @@ MainApplication::MainApplication(const Arguments &arguments)
   {
     _imgui = ImGuiIntegration::Context(Vector2{windowSize()} / dpiScaling(),
                                        windowSize(), framebufferSize());
+    ImGui::SetCurrentContext(_imgui.context());
+    auto& io = ImGui::GetIO();
+    const char* windowsDir = std::getenv("WINDIR");
+    const std::string koreanFont = std::string(windowsDir ? windowsDir : "C:/Windows") + "/Fonts/malgun.ttf";
+    if (!std::filesystem::exists(koreanFont))
+      throw std::runtime_error("Korean UI requires Windows Malgun Gothic: " + koreanFont);
+    io.Fonts->Clear();
+    auto* font = io.Fonts->AddFontFromFileTTF(koreanFont.c_str(), 17.0f, nullptr, io.Fonts->GetGlyphRangesKorean());
+    if (!font) throw std::runtime_error("Could not load Korean UI font");
+    _imgui.relayout(Vector2{windowSize()} / dpiScaling(),windowSize(),framebufferSize());
+    for (ImWchar ch : {ImWchar(0xD55C), ImWchar(0xAE00), ImWchar(0xC815), ImWchar(0xC7A5)})
+      if (!font->FindGlyphNoFallback(ch)) throw std::runtime_error("Korean UI font is missing required glyphs");
+    std::cout << "Korean UI font loaded and glyphs verified" << std::endl;
+
     GL::Renderer::setBlendEquation(GL::Renderer::BlendEquation::Add,
                                    GL::Renderer::BlendEquation::Add);
     GL::Renderer::setBlendFunction(
@@ -298,10 +385,10 @@ MainApplication::MainApplication(const Arguments &arguments)
     _folderDialog = std::make_unique<ImGui::FileBrowser>(
         ImGuiFileBrowserFlags_SelectDirectory |
         ImGuiFileBrowserFlags_CloseOnEsc);
-    _folderDialog->SetTitle("Select folder");
+    _folderDialog->SetTitle(u8"폴더 선택");
     _fileDialog =
         std::make_unique<ImGui::FileBrowser>(ImGuiFileBrowserFlags_CloseOnEsc);
-    _fileDialog->SetTitle("Select file");
+    _fileDialog->SetTitle(u8"파일 선택");
 
     reset_simulation();
 
@@ -329,6 +416,12 @@ MainApplication::MainApplication(const Arguments &arguments)
 
 void MainApplication::drawEvent() {
   _profiler.beginFrame();
+  if (_showCollision && !_collisionReady) prepareCollisionOverlay();
+  if (_showCollision && _showYarnCollision && _yarnCollisionFrame != _frame) updateYarnCollisionOverlay();
+  if (_captureInitial) {
+    _captureInitial = false;
+    if (_autoCapture) saveDebugSnapshot();
+  }
 
   // propagate some 'global' settings
   for (size_t i = 1; i < _yarnMapperSettings.size(); ++i) {
@@ -347,6 +440,9 @@ void MainApplication::drawEvent() {
       // force update some settings
       ym->m_settings = _yarnMapperSettings[i];
 
+      // Apply once per simulation step, independent of rendering/UI cadence.
+      if (_debugMode && !ym->m_settings.repeat_frame)
+        ym->applyForce(_debugForce * 3, _debugForce * 0.5f, 0);
       // actual update
       ym->step();
 
@@ -366,11 +462,23 @@ void MainApplication::drawEvent() {
       ++_frame;
   }
 
+  if (_showCollision && _showYarnCollision && simChanged) updateYarnCollisionOverlay();
+  if (_debugMode && simChanged) {
+    const bool runFinished = _runUntil >= 0 && _frame >= _runUntil;
+    const bool batchFinished = _batchMode && _frame >= _debugFrames;
+    const bool explicitFrame = std::find(_captureFrames.begin(),_captureFrames.end(),_frame) != _captureFrames.end();
+    const bool regularFrame = _captureFrames.empty() && (_frame % _saveEvery == 0);
+    if (_autoCapture && (explicitFrame || regularFrame || runFinished || batchFinished)) saveDebugSnapshot();
+    if (runFinished) { _paused = true; _runUntil = -1; }
+    if (batchFinished) { _profiler.endFrame(); exit(); return; }
+  }
+  if (_hiddenDebug) { _profiler.endFrame(); redraw(); return; }
   const bool camChanged = _arcball->updateTransformation();
 
   GL::defaultFramebuffer.clear(GL::FramebufferClear::Color |
                                GL::FramebufferClear::Depth);
-  bool require_redraw = simChanged || camChanged;
+  bool require_redraw = simChanged || camChanged || _renderDirty;
+  _renderDirty = false;
   if (require_redraw) {
     Matrix4 tf = _arcball->viewMatrix();
 
@@ -502,6 +610,21 @@ void MainApplication::drawEvent() {
       .setAOPow(_ao_pow)
       .draw(_screenAlignedTriangle);
 
+  if (_showCollision && _collisionReady) {
+    GL::defaultFramebuffer.bind();
+    Matrix4 view = _arcball->viewMatrix();
+    if (_rotate_scene) view = view * Matrix4::rotation(Rad(-1.57079632679f), Vector3::xAxis());
+    // Diagnostic X-ray contours: explicitly independent of occlusion by the foot.
+    GL::Renderer::disable(GL::Renderer::Feature::DepthTest);
+    _collisionShader.setTransformationProjectionMatrix(_projection * view)
+        .setColor(Color4(0.0f,0.65f,0.95f,1.0f)).draw(_collisionSurface);
+    _collisionShader.setColor(Color4(1.0f,0.35f,0.0f,1.0f)).draw(_collisionBoundary);
+    if (_showYarnCollision && _yarnCollisionFrame == _frame)
+      _yarnCollisionShader.setTransformationProjectionMatrix(_projection * view)
+          .setColor(Color4(1.0f)).draw(_yarnCollisionMesh);
+    GL::Renderer::enable(GL::Renderer::Feature::DepthTest);
+  }
+
   // draw GUI on top
   _imgui.newFrame();
   if (ImGui::GetIO().WantTextInput && !isTextInputActive())
@@ -509,14 +632,8 @@ void MainApplication::drawEvent() {
   else if (!ImGui::GetIO().WantTextInput && isTextInputActive())
     stopTextInput();
 
-  if (_simple_gui) {
-    drawGUISimple();
-  } else {
-    drawGUIStats();
-    drawGUISettings();
-    drawGUIRender();
-  }
-  drawGUISliders();
+  drawDebugWorkbench();
+  drawGUIRender();
 
   _imgui.updateApplicationCursor(*this);
 
@@ -768,13 +885,13 @@ void MainApplication::drawGUISettings() {
                            settings.objseq_settings.folder);
         ImGui::Checkbox("Const UV",
                         &settings.objseq_settings.constant_material_space);
-        ImGui::DragFloat("scale", &settings.objseq_settings.scale, 0.01f, 0.01f,
+        ImGui::DragFloat(u8"배율", &settings.objseq_settings.scale, 0.01f, 0.01f,
                          10.0f);
       } else if (settings.provider_type ==
                  YarnMapper::Settings::Provider::BinSeq) {
         ImGui::TextBrowser("##txt", *_fileDialog.get(),
                            settings.binseq_settings.filepath);
-        ImGui::DragFloat("scale", &settings.binseq_settings.scale, 0.01f, 0.01f,
+        ImGui::DragFloat(u8"배율", &settings.binseq_settings.scale, 0.01f, 0.01f,
                          10.0f);
       } else {
         ImGui::SliderInt("MethodS", &settings.pbd_settings.simulationMethod, 0,
@@ -805,17 +922,17 @@ void MainApplication::drawGUISettings() {
 }
 
 void MainApplication::drawGUIRender() {
-  ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x - 300 - 10, 10),
+  ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x - 380 - 10, 10),
                           ImGuiCond_FirstUseEver);
-  ImGui::SetNextWindowSize(ImVec2(300, 750), ImGuiCond_FirstUseEver);
-  ImGui::Begin("Render Options");
+  ImGui::SetNextWindowSize(ImVec2(380, 850), ImGuiCond_FirstUseEver);
+  ImGui::Begin(u8"화면 설정 (Render Options)");
   constexpr float spacing = 10;
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, spacing));
   ImGui::PushItemWidth(100.0f);
 
-  ImGui::TextUnformatted("Simple GUI: [H]");
+  ImGui::TextUnformatted(u8"표시 설정 (물리 계산에는 영향 없음)");
 
-  if (ImGui::Button("Hot Reload Shaders")) {
+  if (ImGui::Button(u8"셰이더 다시 읽기 (Reload)")) {
     Utility::Resource::overrideGroup("ssao-data",
                                      "src/render/shaders/resources.conf");
     _ssaoShader         = SsaoShader{SSAO_SAMPLES};
@@ -830,10 +947,10 @@ void MainApplication::drawGUIRender() {
     for (auto ym : _yarnMappers) ym->reloadShaders();
   }
 
-  if (ImGui::CollapsingHeader("Camera")) {
+  if (ImGui::CollapsingHeader(u8"카메라 (Camera)")) {
     ImGui::Indent();
     float params[2] = {_proj_near, _proj_far};
-    if (ImGui::DragFloat2("near/far", params, 0.01f, 0.001f, 20.0f)) {
+    if (ImGui::DragFloat2(u8"근거리/원거리", params, 0.01f, 0.001f, 20.0f)) {
       _proj_near  = params[0];
       _proj_far   = params[1];
       _projection = Matrix4::perspectiveProjection(
@@ -841,45 +958,45 @@ void MainApplication::drawGUIRender() {
           _proj_far);
     }
 
-    if (ImGui::Button("Reset Camera"))
+    if (ImGui::Button(u8"카메라 초기화"))
       _arcball->reset();
     ImGui::SameLine();
     static bool lagging = true;
-    if (ImGui::Checkbox("Camera Lagging", &lagging)) {
+    if (ImGui::Checkbox(u8"부드러운 카메라 이동", &lagging)) {
       _arcball->setLagging(float(lagging) * 0.75f);
     }
 
-    ImGui::TextUnformatted("Views: [1] [2] [3] (+ modifiers)");
+    ImGui::TextUnformatted(u8"시점 전환: [1] [2] [3] (+ 조합키)");
 
     ImGui::Unindent();
   }
 
-  if (ImGui::CollapsingHeader("SSAO" /*, ImGuiTreeNodeFlags_DefaultOpen*/)) {
+  if (ImGui::CollapsingHeader(u8"주변 음영 (SSAO)" /*, ImGuiTreeNodeFlags_DefaultOpen*/)) {
     ImGui::Indent();
     {
       float val = _ao_radius * 100.0f;
-      if (ImGui::SliderFloat("radius (cm)", &val, 0.001f, 5.0f))
+      if (ImGui::SliderFloat(u8"반경 (cm)", &val, 0.001f, 5.0f))
         _ao_radius = val * 0.01f;
     }
     {
       float val = _ao_bias * 100.0f;
-      if (ImGui::SliderFloat("bias (cm)", &val, 0.001f, 0.5f))
+      if (ImGui::SliderFloat(u8"음영 보정 (cm)", &val, 0.001f, 0.5f))
         _ao_bias = val * 0.01f;
     }
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
-    ImGui::SliderInt("blur radius", &_ao_blur_radius, 0, 5);
+    ImGui::SliderInt(u8"흐림 반경", &_ao_blur_radius, 0, 5);
     //  (ImGui::DragFloat("blur feature (cm)", &_ao_blur_feature, 0.01f,
     //  0.0f,100.0f,"%.2e"));
     {
       float val = _ao_blur_feature * 0.01f;
-      if (ImGui::SliderFloat("blur feature (1/cm)", &val, 0.0f, 50.0f))
+      if (ImGui::SliderFloat(u8"경계 보존 (1/cm)", &val, 0.0f, 50.0f))
         _ao_blur_feature = val * 100.0f;
     }
     ImGui::PopStyleVar();
-    ImGui::SliderFloat("strength", &_ao_pow, 0.0f, 10.0f);
+    ImGui::SliderFloat(u8"강도", &_ao_pow, 0.0f, 10.0f);
 
     static bool drawOcclusion = false;
-    if (ImGui::Checkbox("Show Occlusion Factor", &drawOcclusion)) {
+    if (ImGui::Checkbox(u8"음영 계수 보기", &drawOcclusion)) {
       if (drawOcclusion)
         _ssaoApplyFlag = SsaoApplyShader::Flag::DrawAmbientOcclusion;
       else
@@ -889,19 +1006,19 @@ void MainApplication::drawGUIRender() {
 
     ImGui::Unindent();
   }
-  if (ImGui::CollapsingHeader("Yarns", ImGuiTreeNodeFlags_DefaultOpen)) {
+  if (ImGui::CollapsingHeader(u8"실 (Yarns)", ImGuiTreeNodeFlags_DefaultOpen)) {
     ImGui::Indent();
-    ImGui::Checkbox("Render [Y]arns", &_render_yarns);
+    ImGui::Checkbox(u8"실 표시 [Y]", &_render_yarns);
 
-    ImGui::DragFloat("yarn radius mult", &_render_radius_mult, 0.01f, 0.0f,
+    ImGui::DragFloat(u8"실 반경 배율", &_render_radius_mult, 0.01f, 0.0f,
                      2.0f);
 
-    ImGui::TextBrowser("MatCap ##Y", *_fileDialog.get(), _matcap_file, [&]() {
+    ImGui::TextBrowser(u8"재질 (MatCap)##Y", *_fileDialog.get(), _matcap_file, [&]() {
       loadTexture(_matcap_file, _matcap, GL::SamplerWrapping::ClampToEdge);
       _yarnGeometryShader.bindMatCap(_matcap);
     });
     static bool _rep = true;
-    ImGui::TextBrowser("Texture##Y", *_fileDialog.get(), _clothtexture_file,
+    ImGui::TextBrowser(u8"텍스처##Y", *_fileDialog.get(), _clothtexture_file,
                        [&]() {
                          loadTexture(_clothtexture_file, _clothTexture,
                                      _rep ? GL::SamplerWrapping::Repeat
@@ -909,29 +1026,29 @@ void MainApplication::drawGUIRender() {
                          _yarnGeometryShader.bindClothTexture(_clothTexture);
                        });
     ImGui::SameLine();
-    ImGui::Checkbox("Rep.", &_rep);
-    ImGui::DragFloat("uv scale", &_clothUV_scale, 0.1f, 0.0f, 100.0f);
-    ImGui::DragFloat2("uv offset", _clothUV_offset.data(), 0.1f, -10.0f, 10.0f);
+    ImGui::Checkbox(u8"반복", &_rep);
+    ImGui::DragFloat(u8"UV 배율", &_clothUV_scale, 0.1f, 0.0f, 100.0f);
+    ImGui::DragFloat2(u8"UV 이동", _clothUV_offset.data(), 0.1f, -10.0f, 10.0f);
 
-    if (ImGui::TreeNode("Ply/Fiber Texture")) {
-      ImGui::DragFloat("twist(*r)", &_render_nmtwist, 0.1f, 0.0f, 10.0f);
+    if (ImGui::TreeNode(u8"실 가닥/섬유 질감")) {
+      ImGui::DragFloat(u8"꼬임 (*r)", &_render_nmtwist, 0.1f, 0.0f, 10.0f);
       static int nply = int(_render_nmnum);
-      if (ImGui::SliderInt("# ply", &nply, 1, 10)) {
+      if (ImGui::SliderInt(u8"가닥 수", &nply, 1, 10)) {
         _render_nmnum = nply;
       }
-      ImGui::DragFloat("height (*R)", &_render_nmheight, 0.01f, 0.0f, 2.0f);
-      ImGui::DragFloat("length", &_render_nmlen, 0.1f, 0.0f, 20.0f);
+      ImGui::DragFloat(u8"높이 (*R)", &_render_nmheight, 0.01f, 0.0f, 2.0f);
+      ImGui::DragFloat(u8"길이", &_render_nmlen, 0.1f, 0.0f, 20.0f);
       ImGui::TreePop();
     }
 
     ImGui::Unindent();
   }
 
-  if (ImGui::CollapsingHeader("Obstacle", ImGuiTreeNodeFlags_DefaultOpen)) {
+  if (ImGui::CollapsingHeader(u8"장애물 (Obstacle)", ImGuiTreeNodeFlags_DefaultOpen)) {
     ImGui::Indent();
-    ImGui::Checkbox("Render [O]bstacle", &_render_obstacles);
+    ImGui::Checkbox(u8"장애물 표시 [O]", &_render_obstacles);
 
-    ImGui::TextBrowser("MatCap##O", *_fileDialog.get(), _matcapObs_file, [&]() {
+    ImGui::TextBrowser(u8"재질 (MatCap)##O", *_fileDialog.get(), _matcapObs_file, [&]() {
       loadTexture(_matcapObs_file, _matcapObs,
                   GL::SamplerWrapping::ClampToEdge);
       _obsMeshShader.bindMatCap(_matcapObs);
@@ -939,11 +1056,11 @@ void MainApplication::drawGUIRender() {
 
     ImGui::Unindent();
   }
-  if (ImGui::CollapsingHeader("Cloth Mesh", ImGuiTreeNodeFlags_DefaultOpen)) {
+  if (ImGui::CollapsingHeader(u8"천 메시 (Cloth Mesh)", ImGuiTreeNodeFlags_DefaultOpen)) {
     ImGui::Indent();
-    ImGui::Checkbox("Render Cloth [M]esh", &_render_mesh);
+    ImGui::Checkbox(u8"천 메시 표시 [M]", &_render_mesh);
 
-    ImGui::TextBrowser("MatCap##M", *_fileDialog.get(), _matcapMesh_file,
+    ImGui::TextBrowser(u8"재질 (MatCap)##M", *_fileDialog.get(), _matcapMesh_file,
                        [&]() {
                          loadTexture(_matcapMesh_file, _matcapMesh,
                                      GL::SamplerWrapping::ClampToEdge);
@@ -953,20 +1070,20 @@ void MainApplication::drawGUIRender() {
     ImGui::Unindent();
   }
 
-  if (ImGui::CollapsingHeader("Other", ImGuiTreeNodeFlags_DefaultOpen)) {
+  if (ImGui::CollapsingHeader(u8"기타 (Other)", ImGuiTreeNodeFlags_DefaultOpen)) {
     ImGui::Indent();
 
     {
-      ImGui::Checkbox("Render [G]round", &_render_ground);
-      ImGui::DragFloat("height", &_ground.dY, 0.01f, -10.0f, 10.0f);
-      ImGui::DragFloat("scale", &_ground.scale, 0.01f, 0.001f, 1000.0f);
+      ImGui::Checkbox(u8"바닥 표시 [G]", &_render_ground);
+      ImGui::DragFloat(u8"높이", &_ground.dY, 0.01f, -10.0f, 10.0f);
+      ImGui::DragFloat(u8"배율", &_ground.scale, 0.01f, 0.001f, 1000.0f);
     }
 
-    ImGui::Checkbox("[F]lip Scene", &_rotate_scene);
+    ImGui::Checkbox(u8"장면 방향 전환 [F]", &_rotate_scene);
 
     {
       static float col[3] = {_bgColor.r(), _bgColor.g(), _bgColor.b()};
-      if (ImGui::ColorEdit3("BG Color", col)) {
+      if (ImGui::ColorEdit3(u8"배경색", col)) {
         _bgColor = Color4(col[0], col[1], col[2], 1.0f);
         // GL::Renderer::setClearColor(_bgColor);
       }
@@ -1067,7 +1184,7 @@ void MainApplication::drawGUISliders() {
   ImGui::SetWindowFontScale(1.5);
   ImGui::PushItemWidth(500.0f);
   // NOTE: hijacking 1st settings for some global things
-  static float magn = 0;
+  float& magn = _guiForce;
   bool include_pbd  = false;
   for (size_t i = 0; i < _yarnMappers.size(); ++i)
     if (_yarnMapperSettings[i].provider_type ==
@@ -1083,7 +1200,7 @@ void MainApplication::drawGUISliders() {
   for (size_t i = 0; i < _yarnMappers.size(); ++i) {
     if (_yarnMapperSettings[i].provider_type ==
         YarnMapper::Settings::Provider::PBD) {
-      if (magn > 0.0001f && !_paused && !_yarnMapperSettings[i].repeat_frame)
+      if (!_debugMode && magn > 0.0001f && !_paused && !_yarnMapperSettings[i].repeat_frame)
         _yarnMappers[i]->applyForce(magn * 3, magn * 0.5f, magn * 0);
     }
   }
@@ -1225,8 +1342,8 @@ void MainApplication::keyPressEvent(KeyEvent &event) {
         _paused = !_paused;
         break;
       case KeyEvent::Key::Space:
-        _yarnMapperSettings[0].repeat_frame =
-            !_yarnMapperSettings[0].repeat_frame;
+        _paused = !_paused;
+        _runUntil = -1;
         break;
       case KeyEvent::Key::R:
         reset_simulation();
@@ -1350,3 +1467,331 @@ void MainApplication::mouseScrollEvent(MouseScrollEvent &event) {
 }
 
 MAGNUM_APPLICATION_MAIN(Magnum::MainApplication)
+
+void MainApplication::saveDebugSnapshot() {
+  try {
+    std::ostringstream name;
+    name << captureDirectory() << "/snapshot_" << std::setw(6) << std::setfill('0') << _saveSequence++;
+    while (std::filesystem::exists(name.str())) {
+      name.str(""); name.clear();
+      name << captureDirectory() << "/snapshot_" << std::setw(6) << std::setfill('0') << _saveSequence++;
+    }
+    const auto dir = name.str();
+    std::filesystem::create_directories(dir);
+    for (size_t i=0; i<_yarnMappers.size(); ++i) {
+      const auto sub = dir + "/mapper_" + std::to_string(i);
+      std::filesystem::create_directories(sub);
+      _yarnMappers[i]->saveDebugData(sub);
+    }
+    std::ofstream meta(dir + "/metadata.json");
+    meta << std::setprecision(9) << "{\"frame\":" << _frame
+         << ",\"debug_mode\":" << (_debugMode ? "true" : "false")
+         << ",\"force_multiplier\":" << (_debugMode ? _debugForce : _guiForce)
+         << ",\"dt\":" << _yarnMapperSettings[0].pbd_settings.timestep
+         << ",\"friction\":" << _yarnMapperSettings[0].pbd_settings.friction
+         << ",\"initialization_steps\":1,\"scene\":" << _selectedScene << "}";
+    if (!meta) throw std::runtime_error("metadata write failed");
+
+    writeDebugConfig();
+    const bool first = !std::filesystem::exists(_sessionDir + "/timeline.csv");
+    std::ofstream timeline(_sessionDir + "/timeline.csv",std::ios::app);
+    if(first) timeline << "frame,snapshot,cloth_inside,cloth_valid,cloth_min_sdf,yarn_inside,yarn_valid,yarn_min_sdf,nonfinite_positions\n";
+    const auto& summary=_yarnMappers[0]->debugSummary;
+    timeline << std::setprecision(12) << _frame << ',' << std::filesystem::path(dir).filename().string()
+      << ',' << summary.clothInside << ',' << summary.clothValid << ',' << summary.clothMin
+      << ',' << summary.yarnInside << ',' << summary.yarnValid << ',' << summary.yarnMin
+      << ',' << summary.nonfinite << '\n';
+    if(!timeline) throw std::runtime_error("Cannot write timeline.csv");
+    _saveStatus = u8"저장 완료: " + dir;
+    std::cout << _saveStatus << std::endl;
+  } catch (const std::exception& e) {
+    _saveStatus = std::string(u8"저장 실패: ") + e.what();
+    std::cerr << _saveStatus << std::endl;
+    if (_batchMode) throw;
+    _paused = true;
+    _autoCapture = false;
+  }
+}
+
+
+std::string MainApplication::captureDirectory() const { return _sessionDir; }
+
+void MainApplication::beginDebugSession() {
+  ++_sessionIndex;
+  if (_batchMode) _sessionDir = _outputDir;
+  else {
+    std::ostringstream name;
+    name << _outputDir << "/run_" << std::setw(4) << std::setfill('0') << _sessionIndex;
+    _sessionDir = name.str();
+  }
+  std::filesystem::create_directories(_sessionDir);
+  _saveSequence = 0;
+  _captureInitial = true;
+  _saveStatus = u8"준비 완료. 0프레임은 초기화 직후 상태입니다.";
+  writeDebugConfig();
+  std::cout << "SESSION " << _sessionDir << " paused=" << _paused << std::endl;
+}
+
+void MainApplication::writeDebugConfig() {
+  std::ofstream config(_sessionDir + "/run_config.json");
+  config << std::setprecision(9)
+    << "{\"schema_version\":1,\"scene\":3,\"force\":" << _debugForce
+    << ",\"dt\":" << _debugDt << ",\"friction\":" << _debugFriction
+    << ",\"sequence_start\":" << _sequenceStart
+    << ",\"physics_sequence\":" << _physicsSequence
+    << ",\"iterations\":" << _debugIterations
+    << ",\"frames\":" << (_batchMode ? _debugFrames : std::max(1,_frame))
+    << ",\"save_every\":" << _saveEvery << ",\"capture_frames\":[";
+  for(size_t i=0;i<_captureFrames.size();++i) {
+    if(i) config << ',';
+    config << _captureFrames[i];
+  }
+  config << "]}";
+  if(!config) throw std::runtime_error("Cannot write run_config.json");
+}
+
+void MainApplication::drawDebugWorkbench() {
+  ImGui::SetNextWindowPos(ImVec2(16,48), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(530,760), ImGuiCond_FirstUseEver);
+  ImGui::Begin(u8"디버깅 작업실 (Debug Workbench)");
+  ImGui::PushItemWidth(190.0f);
+  ImGui::Text(u8"%s   프레임 %d", _paused ? u8"정지됨" : u8"실행 중", _frame);
+  if(ImGui::Button(_paused ? u8"계속 (Resume) [P]" : u8"정지 (Pause) [P]")) {
+    _paused = !_paused; _runUntil = -1;
+  }
+  ImGui::SameLine();
+  if(ImGui::Button(u8"한 프레임 (Step) [S]")) {
+    _paused = true; _single_step = true; _runUntil = -1;
+  }
+  ImGui::InputInt(u8"진행할 프레임 수", &_runCount);
+  _runCount = std::max(1,std::min(_runCount,1000000));
+  if(ImGui::Button(u8"N프레임 실행 후 정지")) {
+    _runUntil = _frame + _runCount; _paused = false;
+  }
+  if(_runUntil >= 0) ImGui::Text(u8"%d프레임에서 정지 예정",_runUntil);
+  if(ImGui::Button(u8"같은 설정으로 초기화 [R]")) reset_simulation();
+  ImGui::Separator();
+  ImGui::TextWrapped(u8"설정 변경 후 적용하면 새 실험을 시작합니다.");
+  static const char* const sequences[] = {
+    u8"00   원본",
+    u8"01   마지막 위치 투영",
+    u8"02   마지막 투영 + 안쪽 법선속도 제거",
+    u8"03   마지막 투영에 1 mm 여유",
+    u8"04   외력 직후 깊이/Δt 기준 복귀 속도",
+    u8"05   외력 직후 스프링·감쇠 추가",
+    u8"06   스프링·감쇠 + 마지막 투영",
+    u8"07   예측 위치 직후 투영",
+    u8"08   예측 직후 + 마지막 투영",
+    u8"09   천 보정 종료 후 속도 재계산 직전 투영",
+    u8"10   천 보정 5회마다 투영",
+    u8"11   천 보정 25회 매회 투영",
+    u8"12   천 보정 13회째와 25회째 투영",
+    u8"13   스텝 끝에 복귀 속도 추가",
+    u8"14   수동 단계 조립 대조군",
+    u8"15   마지막 투영 + 잔여 관통 재탐색",
+    u8"16   베이스 메시 삼각형 연속 접촉"
+  };
+  ImGui::Text(u8"현재 물리 시퀀스  %s", sequences[_physicsSequence]);
+  ImGui::SetNextItemWidth(365);
+  ImGui::Combo(u8"물리 시퀀스", &_draftSequenceIndex, sequences, IM_ARRAYSIZE(sequences));
+  ImGui::InputInt(u8"시퀀스 시작 프레임", &_draftSequenceStart);
+  _draftSequenceStart = std::max(1, _draftSequenceStart);
+  ImGui::SliderFloat(u8"힘 배율 (Force)",&_draftForce,0.0f,5.0f,"%.3f");
+  ImGui::SliderFloat(u8"시간 간격 (dt, 초)",&_draftDt,0.0001f,0.005f,"%.6f");
+  ImGui::SliderFloat(u8"마찰 (Friction)",&_draftFriction,0.0f,1.0f,"%.3f");
+  ImGui::SliderInt(u8"반복 횟수 (Iterations)",&_draftIterations,1,100);
+  if(ImGui::Button(u8"설정 적용 + 초기화 (새 실험)")) {
+    if(!std::isfinite(_draftForce) || !std::isfinite(_draftDt) ||
+       !std::isfinite(_draftFriction) || _draftDt <= 0 || _draftFriction < 0 ||
+       _draftIterations < 1 || _draftIterations > 1000) {
+      _configStatus=u8"입력 오류: 시간 간격 > 0, 마찰 >= 0, 반복 횟수 1~1000";
+    } else {
+      _debugForce=_draftForce; _debugDt=_draftDt;
+      _debugFriction=_draftFriction; _debugIterations=_draftIterations;
+      _sequenceStart = _draftSequenceStart;
+      _physicsSequence = _draftSequenceIndex;
+      reset_simulation(); _configStatus=u8"적용 완료. 새 실험의 0프레임에서 정지했습니다.";
+    }
+  }
+  ImGui::TextWrapped("%s",_configStatus.c_str());
+  ImGui::Text(u8"적용값: 힘 %.4f / dt %.6f / 마찰 %.4f",_debugForce,_debugDt,_debugFriction);
+  ImGui::Separator();
+  ImGui::Checkbox(u8"자동 저장 (Auto capture)",&_autoCapture);
+  ImGui::InputInt(u8"저장 간격 (프레임)",&_saveEvery);
+  _saveEvery=std::max(1,_saveEvery);
+  if(ImGui::Button(u8"현재 상태 저장 (Save)")) saveDebugSnapshot();
+  ImGui::TextWrapped("%s",_saveStatus.c_str());
+  ImGui::TextWrapped(u8"저장 폴더: %s",_sessionDir.c_str());
+  ImGui::Separator();
+  if (ImGui::Button(_showCollision ? u8"충돌 기준 숨기기 (Collision)" : u8"충돌 기준 표시 (Collision)")) {
+    _showCollision = !_showCollision;
+  }
+  if (_showCollision) {
+    ImGui::TextColored(ImVec4(0.0f,0.65f,0.95f,1.0f),u8"파랑: 장애물 SDF = 0 (표면)");
+    ImGui::TextColored(ImVec4(1.0f,0.35f,0.0f,1.0f),u8"주황: 충돌 경계 SDF = %.2f mm",_collisionTolerance*1000);
+    ImGui::TextWrapped(u8"경계 안쪽에서 접촉을 검사합니다. 단면선으로 근사하며, 가려진 선도 투시 표시합니다.");
+    if (!_collisionReady) ImGui::TextUnformatted(u8"충돌 경계 준비 중...");
+    ImGui::Checkbox(u8"실 중심선 충돌 상태 표시",&_showYarnCollision);
+    if (_showYarnCollision) {
+      ImGui::TextColored(ImVec4(1.0f,0.05f,0.1f,1.0f),u8"빨강: 실 중심선이 발 내부에 있음");
+      ImGui::TextColored(ImVec4(1.0f,0.85f,0.0f,1.0f),u8"노랑: 실 중심선이 접촉 여유 영역에 있음");
+      ImGui::TextColored(ImVec4(0.05f,0.8f,0.25f,1.0f),u8"초록: 경계 바깥 / 회색: 판정 범위 밖");
+      ImGui::Text(u8"현재 %d프레임: 내부 %zu / 여유 영역 %zu / 판정 불가 %zu",
+          _yarnCollisionFrame,_yarnCollisionInside,_yarnCollisionContact,_yarnCollisionUnknown);
+      ImGui::TextWrapped(u8"실 반지름과 실끼리의 충돌은 포함하지 않습니다. 표시 중에는 거리 계산으로 속도가 느려질 수 있습니다.");
+    }
+
+  }
+
+  ImGui::TextWrapped(u8"재실행: python replay.py <설정 파일> <새 저장 폴더>");
+  if(!_yarnMappers.empty()) {
+    const auto& s=_yarnMappers[0]->debugSummary;
+    if(s.available) {
+      ImGui::Separator();
+      ImGui::TextUnformatted(u8"마지막 저장 상태 (장애물 SDF 기준)");
+      ImGui::Text(u8"천: 침투 %zu개 / 유효 %zu개",s.clothInside,s.clothValid);
+      ImGui::Text(u8"실: 침투 %zu개 / 유효 %zu개",s.yarnInside,s.yarnValid);
+      ImGui::Text(u8"최대 침투 깊이: 천 %.3f mm / 실 %.3f mm",
+          std::max(0.0,-s.clothMin)*1000,std::max(0.0,-s.yarnMin)*1000);
+      ImGui::Text(u8"비정상 좌표 (NaN/Inf): %zu개",s.nonfinite);
+      ImGui::TextWrapped(u8"실은 중심선 기준입니다. SDF 격자 밖의 점은 통계에서 제외합니다.");
+    }
+  }
+  ImGui::PopItemWidth();
+  ImGui::End();
+  _renderDirty = true;
+}
+
+void MainApplication::prepareCollisionOverlay() {
+  if (_yarnMappers.empty()) return;
+  auto pbd=std::dynamic_pointer_cast<PBDSimulation>(_yarnMappers[0]->getMeshSimulation());
+  if (!pbd) return;
+  _collisionTolerance=pbd->collisionTolerance();
+  const auto surface=pbd->collisionContours(0.0);
+  const auto boundary=pbd->collisionContours(_collisionTolerance);
+  _collisionShader=Shaders::Flat3D{};
+  _collisionSurfaceBuffer=GL::Buffer{}; _collisionBoundaryBuffer=GL::Buffer{};
+  _collisionSurface=GL::Mesh{}; _collisionBoundary=GL::Mesh{};
+  _collisionSurfaceBuffer.setData({surface.data(),surface.size()},GL::BufferUsage::StaticDraw);
+  _collisionBoundaryBuffer.setData({boundary.data(),boundary.size()},GL::BufferUsage::StaticDraw);
+  _collisionSurface.setPrimitive(GL::MeshPrimitive::Lines).setCount(surface.size())
+      .addVertexBuffer(_collisionSurfaceBuffer,0,Shaders::Flat3D::Position{});
+  _collisionBoundary.setPrimitive(GL::MeshPrimitive::Lines).setCount(boundary.size())
+      .addVertexBuffer(_collisionBoundaryBuffer,0,Shaders::Flat3D::Position{});
+  cnpy::npy_save(_sessionDir+"/collision_surface.npy",reinterpret_cast<const float*>(surface.data()),{surface.size(),size_t(3)},"w");
+  cnpy::npy_save(_sessionDir+"/collision_boundary.npy",reinterpret_cast<const float*>(boundary.data()),{boundary.size(),size_t(3)},"w");
+  double surfaceError=0,boundaryError=0;
+  for(const auto& v:surface) surfaceError=std::max(surfaceError,std::abs(pbd->obstacleDistance(v.x,v.y,v.z)));
+  for(const auto& v:boundary) boundaryError=std::max(boundaryError,std::abs(pbd->obstacleDistance(v.x,v.y,v.z)-_collisionTolerance));
+  std::ofstream info(_sessionDir+"/collision_overlay.json");
+  info << std::setprecision(12) << "{\"tolerance\":" << _collisionTolerance
+       << ",\"surface_vertices\":" << surface.size() << ",\"boundary_vertices\":" << boundary.size()
+       << ",\"surface_max_endpoint_error\":" << surfaceError << ",\"boundary_max_endpoint_error\":" << boundaryError
+       << ",\"xray\":true,\"contour_spacing\":0.01,\"sample_spacing\":0.005}";
+  if(!info) throw std::runtime_error("Cannot save collision overlay metadata");
+  if (_hiddenDebug) {
+    // Exercise the same line shader offscreen without displaying or focusing a window.
+    while (glGetError()!=GL_NO_ERROR) {} // isolate this draw from pre-existing initialization errors
+    _fbo_gbuffer.bind();
+    GL::Renderer::disable(GL::Renderer::Feature::DepthTest);
+    Matrix4 view=_arcball->viewMatrix();
+    if (_rotate_scene) view=view*Matrix4::rotation(Rad(-1.57079632679f),Vector3::xAxis());
+    _collisionShader.setTransformationProjectionMatrix(_projection*view)
+        .setColor(Color4(0.0f,0.65f,0.95f,1.0f)).draw(_collisionSurface);
+    _collisionShader.setColor(Color4(1.0f,0.35f,0.0f,1.0f)).draw(_collisionBoundary);
+    GL::Renderer::finish();
+    const auto error=glGetError();
+    GL::Renderer::enable(GL::Renderer::Feature::DepthTest);
+    GL::defaultFramebuffer.bind();
+    if(error!=GL_NO_ERROR) { std::cerr << "Collision overlay GL error: " << error << std::endl; throw std::runtime_error("Collision overlay offscreen draw failed: " + std::to_string(error)); }
+    std::cout << "Collision overlay offscreen draw verified" << std::endl;
+  }
+  _collisionReady=true;
+  std::cout << "Collision overlay ready: " << surface.size() << "/" << boundary.size() << " vertices" << std::endl;
+}
+
+
+void MainApplication::updateYarnCollisionOverlay() {
+  if(_yarnMappers.empty()) return;
+  auto ym=_yarnMappers[0];
+  auto pbd=std::dynamic_pointer_cast<PBDSimulation>(ym->getMeshSimulation());
+  if(!pbd) return;
+  GL::Renderer::finish();
+  std::vector<VertexWSData> vertices;
+  if(ym->m_settings.gpu_compute) {
+    auto raw=ym->getVertexBuffer().getGPUData();
+    auto gpu=Corrade::Containers::arrayCast<VertexWSData>(raw);
+    vertices.assign(gpu.begin(),gpu.end());
+  } else vertices=ym->getVertexBuffer().cpu();
+  const auto& strip=ym->getIndexBuffer().cpu();
+  std::vector<uint32_t> indices;
+  std::vector<bool> active(vertices.size(),false);
+  // Match GL_LINE_STRIP_ADJACENCY: each 4-index window draws its middle pair.
+  size_t start=0;
+  while(start<strip.size()) {
+    while(start<strip.size()&&strip[start]>=vertices.size()) ++start;
+    size_t end=start;
+    while(end<strip.size()&&strip[end]<vertices.size()) ++end;
+    for(size_t i=start;i+3<end;++i) {
+      const auto a=strip[i+1],b=strip[i+2];
+      if(a==b) continue;
+      const auto& x=vertices[a]; const auto& y=vertices[b];
+      if(!std::isfinite(x.x)||!std::isfinite(x.y)||!std::isfinite(x.z)||
+         !std::isfinite(y.x)||!std::isfinite(y.y)||!std::isfinite(y.z)) continue;
+      indices.push_back(a); indices.push_back(b); active[a]=active[b]=true;
+    }
+    start=end+1;
+  }
+  struct ColoredVertex {float x,y,z,r,g,b;};
+  std::vector<ColoredVertex> display(vertices.size());
+  std::vector<uint8_t> classification(vertices.size(),255); // 255: unused, 3: outside SDF domain
+  _yarnCollisionInside=0; _yarnCollisionContact=0; _yarnCollisionUnknown=0;
+  for(size_t i=0;i<vertices.size();++i) {
+    const auto& v=vertices[i];
+    display[i]={0,0,0,0.45f,0.45f,0.45f};
+    if(!active[i]) continue;
+    display[i].x=v.x;display[i].y=v.y;display[i].z=v.z;
+    const double d=pbd->obstacleDistance(v.x,v.y,v.z);
+    if(!std::isfinite(d)||std::abs(d)>=1e100) {
+      classification[i]=3;++_yarnCollisionUnknown;
+    } else if(d<0) {
+      classification[i]=2; ++_yarnCollisionInside;
+      display[i].r=1.0f;display[i].g=0.05f;display[i].b=0.1f;
+    } else if(d<pbd->collisionTolerance()) {
+      classification[i]=1; ++_yarnCollisionContact;
+      display[i].r=1.0f;display[i].g=0.85f;display[i].b=0;
+    } else {
+      classification[i]=0;
+      display[i].r=0.05f;display[i].g=0.8f;display[i].b=0.25f;
+    }
+  }
+  if(_yarnCollisionFrame<0) {
+    _yarnCollisionShader=Shaders::Flat3D{Shaders::Flat3D::Flag::VertexColor};
+    _yarnCollisionVertices=GL::Buffer{}; _yarnCollisionIndices=GL::Buffer{};
+    _yarnCollisionMesh=GL::Mesh{};
+    _yarnCollisionMesh.setPrimitive(GL::MeshPrimitive::Lines)
+        .addVertexBuffer(_yarnCollisionVertices,0,Shaders::Flat3D::Position{},Shaders::Flat3D::Color3{})
+        .setIndexBuffer(_yarnCollisionIndices,0,GL::MeshIndexType::UnsignedInt);
+  }
+  _yarnCollisionVertices.setData({display.data(),display.size()},GL::BufferUsage::DynamicDraw);
+  _yarnCollisionIndices.setData({indices.data(),indices.size()},GL::BufferUsage::DynamicDraw);
+  _yarnCollisionMesh.setCount(indices.size());
+  _yarnCollisionFrame=_frame;
+  if(_hiddenDebug&&(_frame==0||_frame==_debugFrames)) {
+    // Save the exact overlay classification and exercise its renderer offscreen.
+    const auto prefix=_sessionDir+"/yarn_overlay_"+std::to_string(_frame);
+    cnpy::npy_save(prefix+"_class.npy",classification.data(),{classification.size()},"w");
+    cnpy::npy_save(prefix+"_indices.npy",indices.data(),{indices.size()},"w");
+    while(glGetError()!=GL_NO_ERROR) {}
+    _fbo_gbuffer.bind(); GL::Renderer::disable(GL::Renderer::Feature::DepthTest);
+    Matrix4 view=_arcball->viewMatrix();
+    if(_rotate_scene) view=view*Matrix4::rotation(Rad(-1.57079632679f),Vector3::xAxis());
+    _yarnCollisionShader.setTransformationProjectionMatrix(_projection*view)
+        .setColor(Color4(1.0f)).draw(_yarnCollisionMesh);
+    GL::Renderer::finish(); const auto error=glGetError();
+    GL::Renderer::enable(GL::Renderer::Feature::DepthTest); GL::defaultFramebuffer.bind();
+    if(error!=GL_NO_ERROR) throw std::runtime_error("Yarn collision overlay offscreen draw failed");
+    std::cout << "Yarn collision overlay verified at frame " << _frame << ": inside=" << _yarnCollisionInside
+              << " contact=" << _yarnCollisionContact << std::endl;
+  }
+}

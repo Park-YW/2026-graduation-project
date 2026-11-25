@@ -1,4 +1,9 @@
-#include "PBDSimulation.h"
+﻿#include "PBDSimulation.h"
+#include "SequenceProjection.h"
+#include "SweptFaceContact.h"
+#include <cnpy/cnpy.h>
+#include <fstream>
+#include <iomanip>
 
 // PBD LIBRARY NEEDS THESE DEFINITIONS SOMEWHERE,
 // OTHERWISE IT HAS A LOT OF UNDEFINEDS SYMBOLS !
@@ -12,6 +17,7 @@ INIT_TIMING
 #include "PBDConstraints.h"
 // #include <Common/Common.h>
 #include <Simulation/Simulation.h>
+#include <PositionBasedDynamics/TimeIntegration.h>
 #include <Simulation/TimeManager.h>
 #include <Simulation/TimeStepController.h>
 // #include <GenericParameters/.h>
@@ -46,7 +52,7 @@ PBDSimulation::PBDSimulation(const Settings& settings) : m_settings(settings) {
       auto& tm                 = tms[i];
       const unsigned int nVert = tm->getParticleMesh().numVertices();
       unsigned int offset      = tm->getIndexOffset();
-      tm->setFrictionCoeff(static_cast<Real>(0.1));
+      tm->setFrictionCoeff(static_cast<Real>(m_settings.friction));
       m_cd2.addCollisionObjectWithoutGeometry(
           i,
           PBD::CollisionDetection::CollisionObject::
@@ -54,7 +60,7 @@ PBDSimulation::PBDSimulation(const Settings& settings) : m_settings(settings) {
           &pd.getPosition(offset), nVert, true);
 
       tm->setRestitutionCoeff(0.05f);  // 0.6
-      tm->setFrictionCoeff(0.1f);      // 0.2
+      tm->setFrictionCoeff(m_settings.friction);      // 0.2
       m_model->setContactStiffnessParticleRigidBody(
           m_settings.contact_stiffness);
     }
@@ -468,6 +474,82 @@ bool PBDSimulation::loadSDFObstacle(const std::string& filepath) {
   return true;
 }
 
+void PBDSimulation::applySequenceContact(int mode) {
+  auto& pd = m_model->getParticles();
+  const Real h = PBD::TimeManager::getCurrent()->getTimeStepSize();
+  const double target = mode == 3 ? double(.001f) : mode == 5 ? .005 : 0.;
+  for (const auto& grid : m_rbsdfs) {
+    for (unsigned i = 0; i < pd.size(); ++i) {
+      if (pd.getInvMass(i) == 0) continue;
+      auto& pos = pd.getPosition(i);
+      auto& vel = pd.getVelocity(i);
+      Eigen::Vector3d x = pos.cast<double>();
+      double d = grid->interpolate(0, x);
+      if (d >= target) continue;
+      if (mode == 15) {
+        if (orderstudy::project(*grid, x, d, 0)) pos = x.cast<Real>();
+        continue;
+      }
+      for (int attempt = 0; attempt < 10; ++attempt) {
+        Eigen::Vector3d g;
+        d = grid->interpolate(0, pos.cast<double>(), &g);
+        if (d >= target || !g.allFinite() || g.squaredNorm() < 1e-12) break;
+        const Vector3r n = g.normalized().cast<Real>();
+        const Real vn = vel.dot(n);
+        if (mode == 4) {
+          vel += n * std::max(Real(0), Real(-d/h) - vn);
+          break;
+        }
+        if (mode == 5) {
+          const Real dv = Real((target-d)*100000*h) - std::min(Real(0),vn)*Real(.25);
+          vel += n * std::clamp(dv, Real(0), Real(8));
+          break;
+        }
+        pos += ((target-d+1e-6)*g/g.squaredNorm()).cast<Real>();
+        if (mode == 2 && vn < 0) vel -= n*vn;
+      }
+    }
+  }
+}
+
+// Reproduce the particle-only manual control from collision_order_study/loop.inc.
+static void stepManualSockControl(PBD::SimulationModel& model, PBD::CubicSDFCollisionDetection& cd,
+                                  const PBDSimulation::Settings& settings) {
+  using namespace PBD;
+  auto* clock = TimeManager::getCurrent();
+  const Real h = clock->getTimeStepSize();
+  auto& particles = model.getParticles();
+  const Vector3r gravity(settings.gravity[0], settings.gravity[1], settings.gravity[2]);
+  for (unsigned i = 0; i < particles.size(); ++i) {
+    particles.getLastPosition(i) = particles.getOldPosition(i);
+    particles.getOldPosition(i) = particles.getPosition(i);
+    TimeIntegration::semiImplicitEuler(h, particles.getMass(i), particles.getPosition(i),
+                                       particles.getVelocity(i), gravity);
+  }
+  model.initConstraintGroups();
+  auto& constraints = model.getConstraints();
+  const auto& groups = model.getConstraintGroups();
+  for (auto* c : constraints) c->initConstraintBeforeProjection(model);
+  for (int it = 0; it < settings.iterations; ++it)
+    for (const auto& group : groups)
+      for (auto index : group) {
+        constraints[index]->updateConstraint(model);
+        constraints[index]->solvePositionConstraint(model, it);
+      }
+  for (unsigned i = 0; i < particles.size(); ++i)
+    TimeIntegration::velocityUpdateFirstOrder(h, particles.getMass(i), particles.getPosition(i),
+                                              particles.getOldPosition(i), particles.getVelocity(i));
+  cd.collisionDetection(model);
+  for (auto* c : constraints) c->updateConstraint(model);
+  for (unsigned it = 0; it < 5; ++it) {
+    for (const auto& group : groups)
+      for (auto index : group) constraints[index]->solveVelocityConstraint(model, it);
+    for (auto& contact : model.getParticleRigidBodyContactConstraints())
+      contact.solveVelocityConstraint(model, it);
+  }
+  clock->setTime(clock->getTime() + h);
+}
+
 void PBDSimulation::update() {
   m_indicesDirty = false;
 
@@ -476,8 +558,46 @@ void PBDSimulation::update() {
   PBD::Simulation::getCurrent()->getTimeStep()->setValue(
       PBD::TimeStepController::MAX_ITERATIONS,
       static_cast<unsigned int>(m_settings.iterations));
-  for (unsigned int i = 0; i < m_settings.substeps; i++)
-    ts->step(*m_model.get());
+  const int mode = ++completedFrames >= m_settings.sequenceStart ? m_settings.physicsSequence : 0;
+  const unsigned total = m_settings.iterations;
+  for (unsigned i = 0; i < m_settings.substeps; ++i) {
+    if (mode == 4) applySequenceContact(4);
+    if (mode == 5 || mode == 6) applySequenceContact(5);
+    if (mode == 14) {
+      stepManualSockControl(*m_model, m_cd2, m_settings);
+    } else if (mode == 16 && !m_obstacles.empty()) {
+      auto& pd = m_model->getParticles();
+      if (!faceContact) {
+        faceContact = std::make_unique<SweptFaceContact>();
+        auto& obstacle = m_obstacles.front().mesh;
+        for (const auto& f : obstacle.F.cpu()) {
+          const auto ids = f.map();
+          faceContact->addObstacle(obstacle.X.cpu()[ids[0]].map(), obstacle.X.cpu()[ids[1]].map(), obstacle.X.cpu()[ids[2]].map());
+        }
+        for (const auto& f : m_mesh.F.cpu()) faceContact->addCloth(f.map().cast<int>());
+        faceContact->initialize(pd);
+      }
+      static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned) {
+        faceContact->limitMotion(pd);
+      });
+    } else if (mode >= 7 && mode <= 12) {
+      static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
+        const bool predicted = iteration == 0 && (mode == 7 || mode == 8);
+        const bool finished = iteration == total && (mode == 9 || mode == 10 || mode == 12);
+        const bool periodic = iteration > 0 && ((mode == 10 && iteration % 5 == 0) || mode == 11);
+        const bool midpoint = mode == 12 && iteration == (total+1)/2;
+        if (predicted || finished || periodic || midpoint) applySequenceContact(1);
+      });
+    } else {
+      ts->step(*m_model);
+    }
+    if (mode == 1 || mode == 2 || mode == 3 || mode == 15) applySequenceContact(mode);
+    if (mode == 6 || mode == 8) applySequenceContact(1);
+    if (mode == 13) applySequenceContact(4);
+  }
+
+  if (mode == 16 && faceContact && std::getenv("MADYPG_FACE_TRACE"))
+    faceContact->report(m_model->getParticles(), completedFrames);
 
   // sync mesh update
   auto& particles = m_model->getParticles();
@@ -511,3 +631,95 @@ void PBDSimulation::applyForce(float fx, float fy, float fz) {
     // pd.getPosition(i) += Vector3s(0.0,0.01,0.0);
   }
 }
+void PBDSimulation::saveDebugData(const std::string& dir) {
+  std::ofstream settings(dir+"/physics.json");
+  settings << std::setprecision(12) << "{\"time\":" << PBD::TimeManager::getCurrent()->getTime()
+    << ",\"dt\":" << m_settings.timestep << ",\"substeps\":" << m_settings.substeps
+    << ",\"iterations\":" << m_settings.iterations << ",\"friction\":" << m_settings.friction
+    << ",\"contact_stiffness\":" << m_settings.contact_stiffness
+    << ",\"bending_stiffness\":" << m_settings.bending_stiffness
+    << ",\"simulation_method\":" << m_settings.simulationMethod
+    << ",\"bending_method\":" << m_settings.bendingMethod
+    << ",\"stiffness\":[" << m_settings.stiffness[0] << "," << m_settings.stiffness[1] << "," << m_settings.stiffness[2]
+    << "],\"gravity\":[" << m_settings.gravity[0] << "," << m_settings.gravity[1] << "," << m_settings.gravity[2] << "]}";
+  auto& pd=m_model->getParticles();
+  std::vector<double> velocity(pd.size()*3), mass(pd.size()), distance(pd.size());
+  for (unsigned int i=0;i<pd.size();++i) {
+    for(int j=0;j<3;++j) velocity[3*i+j]=pd.getVelocity(i)[j];
+    mass[i]=pd.getMass(i);
+    const auto& x=pd.getPosition(i); distance[i]=obstacleDistance(x[0],x[1],x[2]);
+  }
+  cnpy::npy_save(dir+"/cloth_sdf.npy",distance.data(),{distance.size()},"w");
+  cnpy::npy_save(dir+"/particle_velocity.npy",velocity.data(),{size_t(pd.size()),size_t(3)},"w");
+  cnpy::npy_save(dir+"/particle_mass.npy",mass.data(),{mass.size()},"w");
+  cnpy::npy_save(dir+"/force_vertices.npy",m_selected.data(),{m_selected.size()},"w");
+}
+
+double PBDSimulation::obstacleDistance(float x,float y,float z) const {
+  // Scene 3's static obstacle SDF was built directly from its world-space OBJ.
+  if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+    return std::numeric_limits<double>::quiet_NaN();
+  if (m_rbsdfs.empty()) return std::numeric_limits<double>::max();
+  return m_rbsdfs.front()->interpolate(0,Eigen::Vector3d(x,y,z));
+}
+
+
+std::vector<Mesh::WSVertex> PBDSimulation::collisionContours(double iso) const {
+  std::vector<Mesh::WSVertex> lines;
+  if(m_rbsdfs.empty()) return lines;
+  const auto& grid=*m_rbsdfs.front();
+  // Static sock-scene obstacle: the grid was built in the OBJ's world coordinates.
+  const Eigen::Vector3d lo=grid.domain().min()+Eigen::Vector3d::Constant(1e-6);
+  const Eigen::Vector3d hi=grid.domain().max()-Eigen::Vector3d::Constant(1e-6);
+  auto valid=[](double v) { return std::isfinite(v)&&std::abs(v)<1e100; };
+  auto triangle=[&](const Eigen::Vector3d& a,const Eigen::Vector3d& b,const Eigen::Vector3d& c,
+                    double va,double vb,double vc) {
+    if(!valid(va)||!valid(vb)||!valid(vc)) return;
+    const Eigen::Vector3d vertices[3]={a,b,c};
+    const double values[3]={va,vb,vc};
+    Eigen::Vector3d hits[3]; int count=0;
+    for(int e=0;e<3;++e) {
+      const int next=(e+1)%3;
+      if((values[e]<iso)==(values[next]<iso)) continue;
+      Eigen::Vector3d left=vertices[e],right=vertices[next];
+      double vl=values[e];
+      bool found=true;
+      for(int n=0;n<12;++n) {
+        const Eigen::Vector3d mid=(left+right)*0.5;
+        const double vm=grid.interpolate(0,mid);
+        if(!valid(vm)) {found=false;break;}
+        if((vm<iso)==(vl<iso)) {left=mid;vl=vm;} else right=mid;
+      }
+      if(!found) return;
+      hits[count++]=(left+right)*0.5;
+    }
+    if(count==2) for(int i=0;i<2;++i)
+      lines.push_back({float(hits[i].x()),float(hits[i].y()),float(hits[i].z())});
+  };
+  for(int axis=0;axis<3;++axis) {
+    const int u=(axis+1)%3,v=(axis+2)%3;
+    const int ns=std::max(1,int(std::ceil((hi[axis]-lo[axis])/0.01)));
+    const int nu=std::max(1,int(std::ceil((hi[u]-lo[u])/0.005)));
+    const int nv=std::max(1,int(std::ceil((hi[v]-lo[v])/0.005)));
+    std::vector<double> values(size_t(nu+1)*size_t(nv+1));
+    for(int k=0;k<=ns;++k) {
+      auto point=[&](int i,int j) {
+        Eigen::Vector3d x=lo;
+        x[axis]=lo[axis]+(hi[axis]-lo[axis])*double(k)/ns;
+        x[u]=lo[u]+(hi[u]-lo[u])*double(i)/nu;
+        x[v]=lo[v]+(hi[v]-lo[v])*double(j)/nv;
+        return x;
+      };
+      auto index=[&](int i,int j) {return size_t(j)*size_t(nu+1)+size_t(i);};
+      for(int j=0;j<=nv;++j) for(int i=0;i<=nu;++i)
+        values[index(i,j)]=grid.interpolate(0,point(i,j));
+      for(int j=0;j<nv;++j) for(int i=0;i<nu;++i) {
+        const auto a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
+        const auto va=values[index(i,j)],vb=values[index(i+1,j)],vc=values[index(i+1,j+1)],vd=values[index(i,j+1)];
+        triangle(a,b,c,va,vb,vc); triangle(a,c,d,va,vc,vd);
+      }
+    }
+  }
+  return lines;
+}
+
