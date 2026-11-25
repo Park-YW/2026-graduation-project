@@ -1,0 +1,31 @@
+--- a/src/Corrade/Utility/rc.cpp
++++ b/src/Corrade/Utility/rc.cpp
+@@ -24,6 +24,8 @@
+ */
+ 
+ #include <string>
++#include <vector>
++#include "Corrade/Utility/Unicode.h"
+ 
+ #include "Corrade/Utility/Arguments.h"
+ #include "Corrade/Utility/DebugStl.h"
+@@ -71,7 +73,19 @@
+ }
+ 
+ #ifndef DOXYGEN_GENERATING_OUTPUT /* LCOV_EXCL_START */
++#ifdef _WIN32
++int wmain(int argc, wchar_t** wideArgv) {
++    std::vector<std::string> utf8Args;
++    utf8Args.reserve(argc);
++    for(int i = 0; i != argc; ++i)
++        utf8Args.push_back(Corrade::Utility::Unicode::narrow(wideArgv[i]));
++    std::vector<char*> pointers;
++    for(auto& arg: utf8Args) pointers.push_back(&arg[0]);
++    pointers.push_back(nullptr);
++    char** argv = pointers.data();
++#else
+ int main(int argc, char** argv) {
++#endif
+     Corrade::Utility::Arguments args;
+     args.addArgument("name")
+         .addArgument("conf").setHelp("conf", "resource configuration file", "resources.conf")
