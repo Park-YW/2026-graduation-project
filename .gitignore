@@ -14,3 +14,6 @@ MADYPG/*.log
 experiments/**/build/
 experiments/**/*.log
 experiments/**/results/
+
+experiments/**/analysis/
+experiments/**/analysis_stdout.json

@@ -1,0 +1,39 @@
+11월 26일 작업과 검증 기록
+
+저장소: F:\GIT - Graduation Project\2026-graduation-project
+브랜치: work/nov26-collision-analysis
+기준 커밋: 69a3837e 예제 파일 클론
+
+1. e141e4a Import current MADYPG debug implementation and collision evidence
+   사용자 확인 원본 MADYPG_debug 전체 38,134개 파일 21,873,813,625바이트 복사.
+   전 파일 크기, 주요 소스·자료 1,515개 SHA256 일치. 원본과 대상 전용 파일은 보존.
+   생성 캐시·실행 바이너리·대형 debug_runs는 로컬에 복사하고 Git 추적에서 제외.
+   docs/2026-11-26/import_manifest.csv와 import_summary.json에 검사 수준을 파일별 기록.
+
+2. e805512 Add reproducible native collision comparisons and portable build directory
+   실제 원본 C++ 엔진과 SweptFaceContact를 새로 컴파일하는 별도 실험 추가.
+   build_debug.ps1의 빌드 폴더를 build_maintenance로 변경해 과거 경로의 CMakeCache 충돌 방지.
+   합성 관통 사례 및 비접촉 대조군 통과.
+   원본 첫 프레임과 기존 검증 좌표 최대 절대 차이 0.
+
+3. Add verified November 26 reports and collision study results
+   결과 분석 스크립트, 5방식 × 1000프레임 × 3회 원시 결과와 보고서.
+   이 단계의 커밋 해시는 git log -1 --oneline으로 확인한다.
+
+실행 검증:
+- MSVC Release native_replay 및 synthetic_contact 빌드 성공.
+- 모든 방식의 공통 입력 5종 배열 SHA256 일치.
+- 모든 방식에서 3회 반복의 최종 좌표 비트 단위 일치.
+- 원본/정점26회는 관통 후 이탈. 삼각형26/6/2회는 지정 교차 진단과 발가락 이탈 지표 0 유지.
+- CPU 스텝 중앙값: 원본 19.1676ms, 정점26회 32.7976ms, 면26회 82.2932ms, 면6회 43.8735ms, 면2회 39.2275ms.
+- 면6회는 면26회 대비 약 1.88배 빠르나 최종 RMS 위치 차이 63.50mm.
+- 면2회는 약 2.10배 빠르나 RMS 위치 차이 179.01mm, 최대 변 길이 비율 13.31배.
+- 결과는 재구성한 단일 장면의 CPU 실험. 동일 품질·전체 충돌 부재·GUI FPS를 입증하지 않음.
+- 실제 GUI 렌더링, 전체 GUI 빌드와 실행, GPU 성능은 미검증.
+- 기존 16번 알고리즘은 변경하지 않음. 새 실험에서만 접촉 빈도를 비교.
+
+파일 정리:
+- D: 아래 모든 하위 디렉터리 23,860개 조사, 접근 오류 0.
+- 기존 자료는 이동·삭제하지 않고 정리안만 작성.
+- 보고서·CSV·그림·원시 상태는 D:\경희대\4-2\독립심화학습\11월 26일에 제공.
+- 원격 push, PR, merge는 수행하지 않음.

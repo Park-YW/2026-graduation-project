@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>독립심화학습 폴더 정리안</title><style>body{font:16px/1.8 'Malgun Gothic',sans-serif;max-width:1000px;margin:48px auto;padding:0 24px;color:#202832}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd4dd;padding:10px;text-align:left;vertical-align:top}th{background:#edf2f6}h2{margin-top:36px}pre{padding:20px;background:#f2f4f6}a{color:#075ba7}</style>
+<h1>독립심화학습 폴더 정리안</h1>
+<p>전체 23,860개 하위 디렉터리를 재귀 조사했으며 접근 오류는 없었다. 조사에는 의존성·가상환경·빌드 결과가 포함된다. 파일 본문을 전부 읽었다는 뜻은 아니다. 실제 파일 이동과 삭제는 수행하지 않았다. 디렉터리 전수 목록은 <a href="전체_디렉터리_목록.csv">CSV</a>, 바로 아래 항목까지의 목록은 <a href="폴더구조_상위2단계.csv">상위 구조 CSV</a>에 있다.</p>
+<h2>현재 구조와 제안</h2>
+<table><tr><th>현재 위치</th><th>역할과 문제</th><th>제안 위치 및 처리</th></tr>
+<tr><td>녹음</td><td>면담 텍스트와 면담확인서 혼재</td><td>01_면담기록 아래 날짜별 폴더. 확인서는 행정 서류로 분류하되 원본과 연결 유지.</td></tr>
+<tr><td>일지</td><td>10.30, 11.13 슬라이드</td><td>면담 날짜 폴더에서 녹음 텍스트와 함께 접근. 최종 발표 자료와 구분.</td></tr>
+<tr><td>발표자료</td><td>실험 결과·데이터 생성 설명·비교 슬라이드 혼재</td><td>02_발표자료 아래 원리설명, 실험비교, 최종발표. inspect.ndjson은 검증중간물로 별도 보관.</td></tr>
+<tr><td>서류</td><td>기초조사서, 면담확인서, 중간보고서, 최종보고서 샘플과 양식</td><td>03_행정서류 아래 제출본, 편집원본, 양식. 같은 보고서의 학번·날짜 버전은 제출 여부 확인 후 표기.</td></tr>
+<tr><td>논문분석</td><td>논문·번역·소스·빌드 환경이 한 계층에 혼재</td><td>04_논문자료에는 PDF·번역·요약을 유지하고 실행 프로젝트는 Git 작업공간으로 분리.</td></tr>
+<tr><td>MADYPG</td><td>기존 Git 저장소와 의존성. 현재 master의 미커밋 변경 존재</td><td>자동 정리·삭제 금지. 새 Git의 기준 커밋과 비교 후 구 환경으로 보관.</td></tr>
+<tr><td>MADYPG_debug</td><td>사용자가 확인한 이전 copy-p 최신 변경 원본</td><td>F: 유지보수 저장소에 전체 복사. 검증과 실행 전환이 끝날 때까지 원본 보존.</td></tr>
+<tr><td>MADYPG_debug_copy</td><td>별도 디버그 사본</td><td>90_보관의 이전 구현 후보. 동일 내용이라고 가정하지 말고 해시·차이 확인 후 이동.</td></tr>
+<tr><td>study, study_archive_2026-10-16</td><td>실험 런타임과 이전 연구 묶음</td><td>study는 현재 사용 여부 확인, 날짜 명시 archive는 90_보관 후보. 상대 경로 및 실행 스크립트 점검 필요.</td></tr>
+<tr><td>collision_order_study</td><td>실험 소스, 실행 파일, 로그, NPY, CSV, 뷰어가 혼재</td><td>실험 코드와 실행법은 Git experiments, 원시·대용량 결과는 05_실험데이터/2026-11-20. 과거 결과는 재생성 없이 보존.</td></tr>
+<tr><td>collision_evidence_20261113, collision_notebook_bundle 및 ZIP</td><td>압축본과 압축 해제본 공존. 폴더 안에 동일 이름 폴더가 중첩</td><td>05_실험데이터/2026-11-13 아래 증거·노트북·배포본으로 분류. ZIP과 풀린 내용의 동일성을 확인하기 전 삭제 금지.</td></tr>
+<tr><td>CHARM, stichmeshing</td><td>다른 주제의 실행 프로젝트와 대규모 의존성</td><td>06_참고프로젝트 또는 별도 Git 작업공간. 각 .git 보존. 이름 철자 정정은 경로 참조 확인 후 별도 처리.</td></tr>
+<tr><td>tmp, .ppt-build</td><td>문서 빌드와 중간 산출물</td><td>99_임시 후보. 최종 산출물 재생성에 필요한 스크립트·환경은 Git에 먼저 보존.</td></tr>
+<tr><td>루트 .git, .agents</td><td>조사 시 내용이 비어 있음. 루트는 유효한 Git 저장소가 아님</td><td>작업 도구가 사용 중인지 확인할 때까지 유지. 새 유지보수 저장소와 혼동하지 않도록 안내.</td></tr>
+<tr><td>7-8.txt, 면담내용_9월23일_맑은고딕.rtf</td><td>루트의 개별 기록</td><td>날짜·내용 확인 후 01_면담기록으로 분류.</td></tr>
+<tr><td>11월 26일</td><td>이번 요청의 분석 보고서·근거·결과</td><td>이번에는 요청한 이름 유지. 이후 날짜별 산출물의 이름 규칙을 통일할 때 2026-11-26 사용 권장.</td></tr></table>
+<h2>목표 구조</h2><pre>F:\GIT - Graduation Project\2026-graduation-project
+  MADYPG/                 유지보수 대상 코드와 기존 데이터
+  experiments/2026-11-26/  재현 코드, 실행 스크립트, 실험 조건
+  docs/                   이식 기록, 코드 설명, 결과 요약
+
+D:\경희대\4-2\독립심화학습
+  01_면담기록/YYYY-MM-DD/
+  02_발표자료/
+  03_행정서류/
+  04_논문자료/
+  05_실험데이터/YYYY-MM-DD/
+  06_참고프로젝트/
+  11월 26일/
+  90_보관/
+  99_임시/</pre>
+<h2>정리 순서</h2><ol><li>새 Git에 최신 코드를 이식하고 해시 검증 및 실행 검증을 완료한다.</li><li>문서에는 제출본과 편집원본 표시를 먼저 한다. 동일해 보이는 파일도 즉시 삭제하지 않는다.</li><li>실행 스크립트의 절대 경로, 상대 경로, CMakeCache의 옛 경로를 조사한다.</li><li>면담·문서부터 날짜별로 이동하고 링크를 수정한다. 코드·실험 데이터 이동은 재현 확인 후 진행한다.</li><li>보관 후보는 중복 해시와 재생성 가능성을 확인한 뒤 별도로 결정한다.</li></ol>
+<p>Git에는 변경 소스·설정·실험 코드·소규모 결과를 기록하고, 전체 복사된 실행 바이너리·캐시·대형 원시 데이터의 위치와 검증 목록을 남기는 구성이 적합하다. 원본 이식 여부와 Git 추적 여부는 별개로 명시한다.</p></html>

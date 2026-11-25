@@ -1,0 +1,4 @@
+case,vertex,initial_x,initial_y,initial_z,proposed_x,proposed_y,proposed_z,vertex_sdf,face_x,face_y,face_z
+face_crossing,0,-2,0,2.799999952,-2,0,0.8000000119,1.529705882,-1.56085062,0,1.348936677
+face_crossing,1,2,0,2.799999952,2,0,0.8000000119,1.529705882,2,0,0.8000000119
+face_crossing,2,0,0,1.200000048,0,0,-0.8000000119,0.3000000119,0.4391493797,0,0.5001999736

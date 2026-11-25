@@ -1,0 +1,3 @@
+vertices_outside=1 interior_witness_sdf=-0.5 max_correction=1.37236
+FACE16,1,0,0,0
+far_separated_max_error=0

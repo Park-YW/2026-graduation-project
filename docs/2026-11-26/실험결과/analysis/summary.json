@@ -1,0 +1,272 @@
+{
+  "metadata": {
+    "commands": [
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\original_r1",
+        "original",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\vertex26_r1",
+        "vertex26",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face26_r1",
+        "face26",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face6_r1",
+        "face6",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face2_r1",
+        "face2",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\vertex26_r2",
+        "vertex26",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face26_r2",
+        "face26",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face6_r2",
+        "face6",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face2_r2",
+        "face2",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\original_r2",
+        "original",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face26_r3",
+        "face26",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face6_r3",
+        "face6",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face2_r3",
+        "face2",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\original_r3",
+        "original",
+        "1000"
+      ],
+      [
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+        "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\vertex26_r3",
+        "vertex26",
+        "1000"
+      ]
+    ],
+    "frames": 1000,
+    "repeats": 3,
+    "omp_threads": 1,
+    "platform": "Windows-11-10.0.26200-SP0",
+    "source_commit": "e805512ea84813cd876f89a16634646860e4cd28",
+    "native_exe_sha256": "c2acedde66ac009d135e209088c748fb87350eeaa55a655a66856bccf50e21ea",
+    "timing_scope": "CPU step including per-hook instrumentation; excludes snapshots, SDF diagnostics and intersection diagnostics; not GUI FPS"
+  },
+  "input_identity": {
+    "position": {
+      "distinct_hashes": 1,
+      "sha256": [
+        "6e3fafb879eb30d6f7e79cd330ed835c4395f5829d60739c2d80ddb8ed274ff2"
+      ]
+    },
+    "velocity": {
+      "distinct_hashes": 1,
+      "sha256": [
+        "ea7e16f0925f744e0a4697669844af3149976c53b9eeb8de9818c32a42ab9336"
+      ]
+    },
+    "old": {
+      "distinct_hashes": 1,
+      "sha256": [
+        "6e3fafb879eb30d6f7e79cd330ed835c4395f5829d60739c2d80ddb8ed274ff2"
+      ]
+    },
+    "last": {
+      "distinct_hashes": 1,
+      "sha256": [
+        "6e3fafb879eb30d6f7e79cd330ed835c4395f5829d60739c2d80ddb8ed274ff2"
+      ]
+    },
+    "acceleration": {
+      "distinct_hashes": 1,
+      "sha256": [
+        "ea7e16f0925f744e0a4697669844af3149976c53b9eeb8de9818c32a42ab9336"
+      ]
+    }
+  },
+  "baseline_reference_max_abs": 0.0,
+  "synthetic_independent_box_top_separation": true,
+  "results": [
+    {
+      "mode": "original",
+      "step_median_ms": 19.1676,
+      "step_p95_ms": 36.529019999999996,
+      "hook_median_ms": 0.0,
+      "step_equivalent_hz": 52.171372524468374,
+      "same_input_first_step_median_ms": 19.5985,
+      "first_frame_inside_vertices": 4,
+      "first_frame_min_sdf_mm": -1.7159116189999999,
+      "max_crossed_faces": 115,
+      "frames_with_crossings": 668,
+      "final_crossed_faces": 0,
+      "final_toe_escape_mm": 13634.9,
+      "first_toe_escape_over_30mm_frame": 87,
+      "first_all_vertices_outside_sdf_grid_frame": 671,
+      "initialization_max_displacement_mm": 0.0,
+      "final_edge_ratio_p95": 1.5059714317321777,
+      "final_edge_ratio_max": 3.407064199447632,
+      "final_rms_position_difference_from_face26_mm": 13569.9541015625,
+      "final_max_position_difference_from_face26_mm": 13697.3408203125,
+      "repeat_final_positions_bitwise_equal": true
+    },
+    {
+      "mode": "vertex26",
+      "step_median_ms": 32.7976,
+      "step_p95_ms": 42.17092,
+      "hook_median_ms": 3.9189,
+      "step_equivalent_hz": 30.490035856282166,
+      "same_input_first_step_median_ms": 20.1694,
+      "first_frame_inside_vertices": 0,
+      "first_frame_min_sdf_mm": 0.0008444565801,
+      "max_crossed_faces": 127,
+      "frames_with_crossings": 793,
+      "final_crossed_faces": 0,
+      "final_toe_escape_mm": 5782.11,
+      "first_toe_escape_over_30mm_frame": 96,
+      "first_all_vertices_outside_sdf_grid_frame": 800,
+      "initialization_max_displacement_mm": 0.0,
+      "final_edge_ratio_p95": 1.442435383796692,
+      "final_edge_ratio_max": 2.3109936714172363,
+      "final_rms_position_difference_from_face26_mm": 5709.20849609375,
+      "final_max_position_difference_from_face26_mm": 5822.30712890625,
+      "repeat_final_positions_bitwise_equal": true
+    },
+    {
+      "mode": "face26",
+      "step_median_ms": 82.2932,
+      "step_p95_ms": 104.37689999999999,
+      "hook_median_ms": 46.8683,
+      "step_equivalent_hz": 12.151672313143735,
+      "same_input_first_step_median_ms": 29.3726,
+      "first_frame_inside_vertices": 0,
+      "first_frame_min_sdf_mm": 0.7396475317,
+      "max_crossed_faces": 0,
+      "frames_with_crossings": 0,
+      "final_crossed_faces": 0,
+      "final_toe_escape_mm": 0.0,
+      "first_toe_escape_over_30mm_frame": null,
+      "first_all_vertices_outside_sdf_grid_frame": null,
+      "initialization_max_displacement_mm": 0.053573787212371826,
+      "final_edge_ratio_p95": 1.9700748920440674,
+      "final_edge_ratio_max": 6.736800193786621,
+      "final_rms_position_difference_from_face26_mm": 0.0,
+      "final_max_position_difference_from_face26_mm": 0.0,
+      "repeat_final_positions_bitwise_equal": true
+    },
+    {
+      "mode": "face6",
+      "step_median_ms": 43.8735,
+      "step_p95_ms": 50.385999999999996,
+      "hook_median_ms": 10.5804,
+      "step_equivalent_hz": 22.79280203311794,
+      "same_input_first_step_median_ms": 21.532,
+      "first_frame_inside_vertices": 0,
+      "first_frame_min_sdf_mm": 0.7050239704,
+      "max_crossed_faces": 0,
+      "frames_with_crossings": 0,
+      "final_crossed_faces": 0,
+      "final_toe_escape_mm": 0.0,
+      "first_toe_escape_over_30mm_frame": null,
+      "first_all_vertices_outside_sdf_grid_frame": null,
+      "initialization_max_displacement_mm": 0.053573787212371826,
+      "final_edge_ratio_p95": 1.5768873691558838,
+      "final_edge_ratio_max": 4.009295463562012,
+      "final_rms_position_difference_from_face26_mm": 63.50239181518555,
+      "final_max_position_difference_from_face26_mm": 127.68282318115234,
+      "repeat_final_positions_bitwise_equal": true
+    },
+    {
+      "mode": "face2",
+      "step_median_ms": 39.2275,
+      "step_p95_ms": 45.6316,
+      "hook_median_ms": 6.2452,
+      "step_equivalent_hz": 25.492320438467914,
+      "same_input_first_step_median_ms": 20.3045,
+      "first_frame_inside_vertices": 0,
+      "first_frame_min_sdf_mm": 0.700122347,
+      "max_crossed_faces": 0,
+      "frames_with_crossings": 0,
+      "final_crossed_faces": 0,
+      "final_toe_escape_mm": 0.0,
+      "first_toe_escape_over_30mm_frame": null,
+      "first_all_vertices_outside_sdf_grid_frame": null,
+      "initialization_max_displacement_mm": 0.053573787212371826,
+      "final_edge_ratio_p95": 1.8975796699523926,
+      "final_edge_ratio_max": 13.307377815246582,
+      "final_rms_position_difference_from_face26_mm": 179.01028442382812,
+      "final_max_position_difference_from_face26_mm": 337.5796203613281,
+      "repeat_final_positions_bitwise_equal": true
+    }
+  ],
+  "limitations": [
+    "Reconstructed frame-0 snapshot, not full GUI state replay",
+    "Input old/last/acceleration are reconstructed equally, not recorded original history",
+    "CPU timings include hook instrumentation and exclude rendering",
+    "Crossing diagnostic omits coplanar/edge contacts and containment",
+    "SDF counts ignore outside-grid samples; zero after escape does not mean successful contact",
+    "Edge ratios are relative to imported input, not stress or energy measurements"
+  ]
+}

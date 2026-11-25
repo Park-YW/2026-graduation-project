@@ -1,0 +1,116 @@
+{
+  "commands": [
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\original_r1",
+      "original",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\vertex26_r1",
+      "vertex26",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face26_r1",
+      "face26",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face6_r1",
+      "face6",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face2_r1",
+      "face2",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\vertex26_r2",
+      "vertex26",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face26_r2",
+      "face26",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face6_r2",
+      "face6",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face2_r2",
+      "face2",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\original_r2",
+      "original",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face26_r3",
+      "face26",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face6_r3",
+      "face6",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\face2_r3",
+      "face2",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\original_r3",
+      "original",
+      "1000"
+    ],
+    [
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\build\\Release\\native_replay.exe",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\MADYPG\\collision_evidence_20261113",
+      "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-11-26\\results\\vertex26_r3",
+      "vertex26",
+      "1000"
+    ]
+  ],
+  "frames": 1000,
+  "repeats": 3,
+  "omp_threads": 1,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "source_commit": "e805512ea84813cd876f89a16634646860e4cd28",
+  "native_exe_sha256": "c2acedde66ac009d135e209088c748fb87350eeaa55a655a66856bccf50e21ea",
+  "timing_scope": "CPU step including per-hook instrumentation; excludes snapshots, SDF diagnostics and intersection diagnostics; not GUI FPS"
+}

@@ -1,0 +1,9 @@
+{
+  "html_files": 4,
+  "local_links_checked": 25,
+  "missing": [],
+  "input_identity_pass": true,
+  "reference_match_pass": true,
+  "repeat_reproducibility_pass": true,
+  "synthetic_separation_pass": true
+}
