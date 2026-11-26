@@ -1,6 +1,7 @@
 ﻿#include "PBDSimulation.h"
 #include "SequenceProjection.h"
 #include "SweptFaceContact.h"
+#include "FaceContactSchedule.h"
 #include <cnpy/cnpy.h>
 #include <fstream>
 #include <iomanip>
@@ -565,7 +566,7 @@ void PBDSimulation::update() {
     if (mode == 5 || mode == 6) applySequenceContact(5);
     if (mode == 14) {
       stepManualSockControl(*m_model, m_cd2, m_settings);
-    } else if (mode == 16 && !m_obstacles.empty()) {
+    } else if (isFaceContactSequence(mode) && !m_obstacles.empty()) {
       auto& pd = m_model->getParticles();
       if (!faceContact) {
         faceContact = std::make_unique<SweptFaceContact>();
@@ -577,8 +578,8 @@ void PBDSimulation::update() {
         for (const auto& f : m_mesh.F.cpu()) faceContact->addCloth(f.map().cast<int>());
         faceContact->initialize(pd);
       }
-      static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned) {
-        faceContact->limitMotion(pd);
+      static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
+        if (shouldRunFaceContact(mode, iteration)) faceContact->limitMotion(pd);
       });
     } else if (mode >= 7 && mode <= 12) {
       static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
@@ -596,7 +597,7 @@ void PBDSimulation::update() {
     if (mode == 13) applySequenceContact(4);
   }
 
-  if (mode == 16 && faceContact && std::getenv("MADYPG_FACE_TRACE"))
+  if (isFaceContactSequence(mode) && faceContact && std::getenv("MADYPG_FACE_TRACE"))
     faceContact->report(m_model->getParticles(), completedFrames);
 
   // sync mesh update

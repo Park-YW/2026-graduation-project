@@ -216,7 +216,7 @@ MainApplication::MainApplication(const Arguments &arguments)
     else if (a == "--debug") _batchMode = true;
     else if (key == "--outputdir") { _outputDir = val; outputSpecified = true; }
     else if (key == "--sequence-start") _sequenceStart = std::stoi(val);
-    else if (key == "--physics-sequence") _physicsSequence = std::stoi(val);
+    else if (key == "--physics-sequence") _physicsSequence = val == "16-1" ? 17 : std::stoi(val);
     else if (key == "--iterations") _debugIterations = std::stoi(val);
     else if (key == "--capture-frames") {
       std::istringstream values(val); std::string frame;
@@ -255,7 +255,7 @@ MainApplication::MainApplication(const Arguments &arguments)
   if (hidden && !_debugMode) throw std::runtime_error("--hidden requires --debug");
   _hiddenDebug = hidden;
   _draftForce = _debugForce; _draftDt = _debugDt;
-  if (_physicsSequence < 0 || _physicsSequence > 16) throw std::runtime_error("Invalid physics sequence");
+  if (_physicsSequence < 0 || _physicsSequence > 17) throw std::runtime_error("Invalid physics sequence");
   if (_sequenceStart < 1) throw std::runtime_error("Invalid sequence start");
   _draftSequenceStart = _sequenceStart;
   _draftSequenceIndex = _physicsSequence;
@@ -1589,7 +1589,8 @@ void MainApplication::drawDebugWorkbench() {
     u8"13   스텝 끝에 복귀 속도 추가",
     u8"14   수동 단계 조립 대조군",
     u8"15   마지막 투영 + 잔여 관통 재탐색",
-    u8"16   베이스 메시 삼각형 연속 접촉"
+    u8"16   베이스 메시 삼각형 연속 접촉",
+    u8"16-1   삼각형 접촉: 천 보정 5회마다"
   };
   ImGui::Text(u8"현재 물리 시퀀스  %s", sequences[_physicsSequence]);
   ImGui::SetNextItemWidth(365);
