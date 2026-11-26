@@ -1,0 +1,54 @@
+실제 발끝 관통 시작 직전부터 16번 적용
+
+결론
+- 500까지 이어지는 원본의 발끝 관통 구간은 343에서 시작.
+- 342 종료 상태에서 16번 적용 시 기준 발끝의 큰 돌출은 500까지 막음.
+- 500의 발끝-천 면 거리: 원본은 발끝이 39.223 mm 앞으로 나옴. 16번은 천이 발끝 앞 1.820 mm.
+- 발가락 주변 관통 정점 2개는 남음. 깊이는 약 0.078 mm, 2.326 mm.
+- 초기화 시 최대 15.556 mm의 위치 이동. 모든 관통 해결·형상 보존 성공으로 해석하지 않음.
+
+시작 기준
+- 발끝 정점 198을 지나는 앞뒤 직선과 실제 천 삼각형의 교차 계산.
+- 양수: 천이 앞 / 음수: 발끝이 천을 통과.
+- 342: +0.009879 mm / 343: -0.003284 mm. 면 2397, 정점 13·17·18.
+- 343의 세 정점 SDF는 모두 양수. 정점이 바깥이어도 면은 먼저 통과.
+- 초기 26~27, 29~94에 일시적 노출 존재. 95~342에는 다시 덮이고 343~500은 계속 노출.
+- 기존 최소 x 좌표 기준 359는 보조 지표. 실제 면 통과 시작은 16프레임 빠름.
+
+실험 범위
+- 주 실험: 원본 342 종료 상태에서 두 분기, 343~500 총 158프레임.
+- 추가: 원본 475 종료 상태에서 두 분기, 476~500 총 25프레임.
+- 두 실험 모두 원본 재실행 첫 3프레임 일치, GUI 원본 500 위치 오차 0.
+- 위치·속도·이전 위치·가속도·질량·접촉 누적값·시간 동일 입력 검증.
+- 초기화·예측·각 위치 보정 전후는 첫 3프레임 상세 기록.
+- 힘 3.0, dt 0.001초, 위치 보정 25회, 정적 첫 번째 발 장애물.
+- 기존 358 실험은 시작 기준을 정교화하기 전 보조 실행. checkpoint_358.zip과 experiment_358.json은 참고용이며 최종 비교표는 342·475 기준. 전체 원시 결과는 Git 실험 폴더에 보존.
+
+파일
+- 결과_요약.html: 짧은 결과와 그림
+- 발끝_관통시작_비교.html: 실행 완료 노트북 보기
+- 발끝_관통시작_비교.ipynb: 분석 재실행 (모두 실행)
+- states.npz: 모든 원본 0~500 위치, 두 분기의 위치·속도·SDF, 첫 3프레임 상세 단계
+- tip_trace.csv: 실제 삼각형 교차 기반 발끝 거리
+- metrics.csv: 전체 관통·SDF 격자 밖·보조 노출 지표
+- motion.csv: 실제 프레임 이동량과 움직이는 정점 수
+- point_history.csv: 추적 정점의 XYZ·속도 XYZ·거리
+- checkpoint_342.zip / checkpoint_475.zip: 전체 공통 상태·접촉·기준 행렬
+- geometry.py: 실제 직선-삼각형 교차 계산
+
+분석 재실행
+Python: numpy, pandas, matplotlib, plotly, ipykernel 필요.
+노트북과 지원 파일을 같은 폴더에 두고 모두 실행.
+
+C++ 재실행 (Git 폴더에서)
+cmake --build experiments/2026-11-26/build --config Release --target toe_onset_compare --parallel 4
+PowerShell에서:
+$env:OMP_NUM_THREADS='1'
+$env:OMP_DYNAMIC='FALSE'
+experiments/2026-11-26/build/Release/toe_onset_compare.exe MADYPG/collision_evidence_20261113 experiments/2026-11-26/toe_onset/results/at342 342 158
+experiments/2026-11-26/build/Release/toe_onset_compare.exe MADYPG/collision_evidence_20261113 experiments/2026-11-26/toe_onset/results/at475 475 25
+python experiments/2026-11-26/toe_onset/analyze.py
+python experiments/2026-11-26/toe_onset/make_notebook.py
+
+Git 폴더: F:\GIT - Graduation Project\2026-graduation-project
+생산 코드의 충돌 알고리즘은 변경하지 않음.

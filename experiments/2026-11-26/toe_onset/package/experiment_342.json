@@ -1,0 +1,1 @@
+{"fork_frame":342,"first_output_frame":343,"horizon":158,"force":3,"dt":0.001,"position_iterations":25,"mode16_contact_calls_per_step":26,"initialization_projection_passes":5,"state_restore":"ParticleData + contact impulses + cloth rest matrices + time; static foot","implementation":"original production TimeStepController and SweptFaceContact"}
