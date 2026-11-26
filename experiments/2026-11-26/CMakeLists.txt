@@ -27,3 +27,7 @@ add_custom_command(TARGET native_replay POST_BUILD COMMAND ${CMAKE_COMMAND} -E c
 add_executable(frame500_compare frame500/compare.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
 target_link_libraries(frame500_compare PRIVATE study_pbd ZLIB::ZLIB)
 add_custom_command(TARGET frame500_compare POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:frame500_compare>")
+
+add_executable(toe_onset_compare toe_onset/compare.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(toe_onset_compare PRIVATE study_pbd ZLIB::ZLIB)
+add_custom_command(TARGET toe_onset_compare POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:toe_onset_compare>")
