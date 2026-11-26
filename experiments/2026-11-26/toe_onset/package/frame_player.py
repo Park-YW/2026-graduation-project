@@ -7,7 +7,7 @@ from plotly.subplots import make_subplots
 from geometry import front_distance
 
 FRAMES=list(range(342,544))  # before + onset + 200 subsequent frames
-FACE=2397
+FACE=9
 
 def get_state(z,branch,frame,field='position'):
     return z[f'at342_checkpoint_{field}'] if frame==342 else z[f'at342_{branch}_{frame}_{field}']
@@ -53,7 +53,7 @@ def full_view(z):
     dynamic=[]
     def branch_traces(b,f):
         x=get_state(z,b,f);d=get_state(z,b,f,'sdf').ravel();inside=np.flatnonzero((d<0)&(x[:,0]<tip[0]+.070))
-        return [mesh(x[cloth_ids]*1000,cf,'#389ec5','천',.62),mesh(x[faces[FACE]]*1000,np.array([[0,1,2]]),'#ed8a23','추적 면 2397',.95),marker(x[inside]*1000,'#b90000','관통 정점',3)]
+        return [mesh(x[cloth_ids]*1000,cf,'#389ec5','천',.62),mesh(x[faces[FACE]]*1000,np.array([[0,1,2]]),'#ed8a23','추적 면 9',.95),marker(x[inside]*1000,'#b90000','관통 정점',3)]
     for col,b in enumerate(['original','mode16'],1):
         fig.add_trace(mesh(fv*1000,ft,'#999999','발',.5,legend=col==1),row=1,col=col)
         for t in branch_traces(b,342):dynamic.append(len(fig.data));fig.add_trace(t,row=1,col=col)
@@ -69,12 +69,12 @@ def local_view(z):
     foot=z['obstacle_vertices'];tip=foot[np.argmin(foot[:,0])]*1000
     allpoints=np.concatenate([get_state(z,b,f)[ids]*1000 for b in ['original','mode16'] for f in FRAMES]+[tip[None,:]])
     lo=allpoints.min(0)-2;hi=allpoints.max(0)+2
-    fig=make_subplots(rows=1,cols=2,specs=[[{'type':'scene'},{'type':'scene'}]],subplot_titles=['원본 · 같은 면 2397','16번 · 같은 면 2397'])
+    fig=make_subplots(rows=1,cols=2,specs=[[{'type':'scene'},{'type':'scene'}]],subplot_titles=['원본 · 같은 면 9','16번 · 같은 면 9'])
     dynamic=[]
     def moving(b,f):
         tri=get_state(z,b,f)[ids]*1000
         border=tri[[0,1,2,0]]
-        return [mesh(tri,np.array([[0,1,2]]),'#2877b8' if b=='original' else '#e07b24','현재 면 2397',.6),go.Scatter3d(x=border[:,0],y=border[:,1],z=border[:,2],mode='lines',line=dict(color='#333333',width=5),showlegend=False),marker(tri,['#c63c32','#268844','#7549b8'],'추적 정점',5,text=[str(i) for i in ids])]
+        return [mesh(tri,np.array([[0,1,2]]),'#2877b8' if b=='original' else '#e07b24','현재 면 9',.6),go.Scatter3d(x=border[:,0],y=border[:,1],z=border[:,2],mode='lines',line=dict(color='#333333',width=5),showlegend=False),marker(tri,['#c63c32','#268844','#7549b8'],'추적 정점',5,text=[str(i) for i in ids])]
     for col,b in enumerate(['original','mode16'],1):
         # Only this one cloth face is displayed; no foot surface or neighboring cloth faces.
         fig.add_trace(mesh(start,np.array([[0,1,2]]),'#aaaaaa','342 기준 면',.16,legend=col==1),row=1,col=col)

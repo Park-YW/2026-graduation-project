@@ -1,4 +1,10 @@
 {
+  "tracked_face": 9,
+  "tracked_vertices": [
+    16,
+    11,
+    13
+  ],
   "frames": [
     342,
     343,
@@ -208,7 +214,7 @@
   "fixed_equal_scene_ranges": true,
   "unique_notebook_player_ids": [
     "frame-player-e6ce875c7069",
-    "frame-player-cd3a8a691127"
+    "frame-player-0c617ac8eee5"
   ],
   "notebook_execution_errors": 0,
   "browser_interaction_test": "not performed: browser policy blocks file URLs"

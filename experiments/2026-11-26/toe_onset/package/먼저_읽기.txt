@@ -69,3 +69,9 @@ Git 폴더: F:\GIT - Graduation Project\2026-graduation-project
 experiments/2026-11-26/build/Release/toe_onset_compare.exe MADYPG/collision_evidence_20261113 experiments/2026-11-26/toe_onset/results/at342_to543 342 201
 python experiments/2026-11-26/toe_onset/extend_to543.py
 python experiments/2026-11-26/toe_onset/make_notebook.py
+
+표시 면 변경
+- 현재 8절 강조 면과 9절 국소 비교: 면 9, 정점 16·11·13.
+- 기존 면 2397에 인접하며 16번에서도 일부 정점이 움직이는 면으로 변경.
+- 200프레임_면9_국소비교.html과 200프레임_면9_좌표.csv가 현재 결과.
+- 관통 시작 시점 분석의 면 2397과 이전 면2397 파일은 기존 기록으로 유지.
