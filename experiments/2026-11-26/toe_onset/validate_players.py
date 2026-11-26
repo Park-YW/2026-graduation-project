@@ -4,7 +4,7 @@ p=Path(__file__).parent/'package';sys.path.insert(0,str(p.resolve()))
 from frame_player import full_view,local_view,FRAMES,get_state
 z=np.load(p/'states.npz');f=full_view(z);l=local_view(z);ids=z['mesh_faces'][2397]
 assert [int(x.name) for x in f.frames]==FRAMES==[int(x.name) for x in l.frames]
-assert len(FRAMES)==22 and FRAMES[0]==342 and FRAMES[-1]==363
+assert len(FRAMES)==102 and FRAMES[0]==342 and FRAMES[-1]==443
 assert list(f.frames[0].traces)==[1,2,3,6,7,8]
 assert list(l.frames[0].traces)==[4,5,6,12,13,14]
 for fig,pairs in [(l,[('original',0),('mode16',3)]),(f,[('original',1),('mode16',4)])]:

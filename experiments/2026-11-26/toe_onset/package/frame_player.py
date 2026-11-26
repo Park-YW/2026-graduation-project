@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from geometry import front_distance
 
-FRAMES=list(range(342,364))  # before + onset + 20 subsequent frames
+FRAMES=list(range(342,444))  # before + onset + 100 subsequent frames
 FACE=2397
 
 def get_state(z,branch,frame,field='position'):
