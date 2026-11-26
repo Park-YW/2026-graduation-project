@@ -1,0 +1,44 @@
+{
+  "original_point": {
+    "file": "MADYPG/src/dependencies/PositionBasedDynamics/Simulation/DistanceFieldCollisionDetection.cpp",
+    "start": 327,
+    "end": 331,
+    "code": "\t\t\tconst Vector3r &x_w = pd.getPosition(index);\n\t\t\tconst Vector3r x = R * (x_w - com2) + v1;\n\t\t\tVector3r cp, n;\n\t\t\tReal dist;\n\t\t\tif (co2->collisionTest(x, m_tolerance, cp, n, dist))"
+  },
+  "original_velocity": {
+    "file": "MADYPG/src/dependencies/PositionBasedDynamics/Simulation/Constraints.cpp",
+    "start": 1872,
+    "end": 1877,
+    "code": "\tif (res)\n\t{\n\t\tif (pd.getMass(m_bodies[0]) != 0.0)\n\t\t{\n\t\t\tpd.getVelocity(m_bodies[0]) += corr_v1;\n\t\t}"
+  },
+  "hook": {
+    "file": "MADYPG/src/mesh/PBDSimulation.cpp",
+    "start": 568,
+    "end": 582,
+    "code": "    } else if (mode == 16 && !m_obstacles.empty()) {\n      auto& pd = m_model->getParticles();\n      if (!faceContact) {\n        faceContact = std::make_unique<SweptFaceContact>();\n        auto& obstacle = m_obstacles.front().mesh;\n        for (const auto& f : obstacle.F.cpu()) {\n          const auto ids = f.map();\n          faceContact->addObstacle(obstacle.X.cpu()[ids[0]].map(), obstacle.X.cpu()[ids[1]].map(), obstacle.X.cpu()[ids[2]].map());\n        }\n        for (const auto& f : m_mesh.F.cpu()) faceContact->addCloth(f.map().cast<int>());\n        faceContact->initialize(pd);\n      }\n      static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned) {\n        faceContact->limitMotion(pd);\n      });"
+  },
+  "step": {
+    "file": "MADYPG/src/dependencies/PositionBasedDynamics/Simulation/TimeStepController.cpp",
+    "start": 125,
+    "end": 128,
+    "code": "\tSTART_TIMING(\"position constraints projection\");\n\tif (hook) hook(0);\n\tpositionConstraintProjection(model, hook);\n\tSTOP_TIMING_AVG;"
+  },
+  "move": {
+    "file": "MADYPG/src/mesh/SweptFaceContact.h",
+    "start": 81,
+    "end": 88,
+    "code": "          Real end=plane.n.dot(b[k])-plane.level;\n          if(end>=skin)continue;\n          if(clip){\n            Real start=plane.n.dot(a[k])-plane.level;\n            if(start>0 && end<start) fraction[id]=std::min(fraction[id],std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1)));\n          }else{\n            b[k]+=(skin-end)*plane.n; pd.getPosition(id)=b[k];\n            bounds.extend(b[k]);"
+  },
+  "limit": {
+    "file": "MADYPG/src/mesh/SweptFaceContact.h",
+    "start": 134,
+    "end": 140,
+    "code": "  void limitMotion(PBD::ParticleData& pd) {\n    if(tree.empty())return;\n    pass(pd,false);std::fill(fraction.begin(),fraction.end(),Real(1));pass(pd,true);\n    for(unsigned i=0;i<pd.size();++i) {\n      auto& x=pd.getPosition(i); if(fraction[i]<1)x=old[i]+fraction[i]*(x-old[i]);\n      old[i]=x;\n    }"
+  },
+  "init": {
+    "file": "MADYPG/src/mesh/SweptFaceContact.h",
+    "start": 127,
+    "end": 133,
+    "code": "  void initialize(PBD::ParticleData& pd) {\n    if(obstacle.empty())return;\n    order.resize(obstacle.size());std::iota(order.begin(),order.end(),0);build(0,int(order.size()));\n    old.resize(pd.size());fraction.resize(pd.size());\n    for(unsigned i=0;i<pd.size();++i)old[i]=pd.getPosition(i);\n    for(int k=0;k<5;++k){pass(pd,false);for(unsigned i=0;i<pd.size();++i)old[i]=pd.getPosition(i);}\n  }"
+  }
+}

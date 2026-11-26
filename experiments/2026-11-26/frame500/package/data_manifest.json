@@ -1,0 +1,22 @@
+{
+  "data_001.zip": {
+    "sha256": "8b01f9072838ff37d44b8b19ce62aa7caf0f16c81509a184f44f21e7c4ce6b2d",
+    "bytes": 28064125
+  },
+  "data_002.zip": {
+    "sha256": "38a4883f71a3c351d63b3d611a54439f361839307645f0aa5001ec66160c38ef",
+    "bytes": 28938713
+  },
+  "data_003.zip": {
+    "sha256": "48dff03f4b1417190ddef1647afed51eb994ebfb7f162b84296881b744114903",
+    "bytes": 28836670
+  },
+  "data_004.zip": {
+    "sha256": "43f137b61c46e4f5ba173ba8484d70fbf73bf4ac242da3a40930dd98d606b8c9",
+    "bytes": 28690432
+  },
+  "data_005.zip": {
+    "sha256": "2669e194d4fd5d2723401c761b3757c3f6c5f52c39484ebb3884e60f261ebbb5",
+    "bytes": 17932531
+  }
+}

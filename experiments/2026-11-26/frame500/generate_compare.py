@@ -7,4 +7,3 @@ s=s.replace('#include <chrono>','#include <chrono>\n#include <cassert>')
 s += (here/'compare_body.inc').read_text(encoding='utf-8-sig')
 (here/'compare.cpp').write_text(s,encoding='utf8')
 print('Generated compare.cpp')
-

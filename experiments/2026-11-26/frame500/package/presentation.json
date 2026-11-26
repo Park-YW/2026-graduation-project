@@ -1,0 +1,10 @@
+{
+  "page_id": "page_ac37ce6ad9a081918d83861943d10d18",
+  "artifact_ref": "artifact_external_0bd7a7ba-3790-4cda-a40c-1a485ecb0629",
+  "slides": 14,
+  "template": "white basic",
+  "images": "mesh only; labels editable separately",
+  "charts": 2,
+  "tables": 5,
+  "validation": "all 14 rendered and visually inspected; repaired 4 slides rechecked"
+}

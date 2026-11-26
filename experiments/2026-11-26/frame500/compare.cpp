@@ -158,4 +158,3 @@ int main(int argc,char** argv) {
  std::cout<<"Completed same-state comparison at frame "<<forkFrame<<std::endl;
  return 0;
 }
-

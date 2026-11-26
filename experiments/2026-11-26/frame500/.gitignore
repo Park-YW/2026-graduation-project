@@ -2,3 +2,5 @@
 results/
 package/data/
 package/*.html
+package/data.zip
+package/data.sha256

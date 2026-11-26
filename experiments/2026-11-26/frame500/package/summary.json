@@ -1,0 +1,306 @@
+{
+  "fork_frame": 498,
+  "output_frames": [
+    499,
+    500,
+    501
+  ],
+  "force": 3,
+  "dt": 0.001,
+  "iterations": 25,
+  "same_state_checks": {
+    "position": true,
+    "velocity": true,
+    "old_position": true,
+    "last_position": true,
+    "acceleration": true,
+    "rest_position": true,
+    "mass": true,
+    "inv_mass": true,
+    "sdf": true,
+    "contacts.csv": true,
+    "state.json": true
+  },
+  "restore_errors": {
+    "499_position": 0.0,
+    "499_velocity": 0.0,
+    "499_old_position": 0.0,
+    "499_last_position": 0.0,
+    "499_acceleration": 0.0,
+    "500_position": 0.0,
+    "500_velocity": 0.0,
+    "500_old_position": 0.0,
+    "500_last_position": 0.0,
+    "500_acceleration": 0.0,
+    "501_position": 0.0,
+    "501_velocity": 0.0,
+    "501_old_position": 0.0,
+    "501_last_position": 0.0,
+    "501_acceleration": 0.0
+  },
+  "gui500_max_abs_error": 0.0,
+  "newly_penetrating_vertices": [
+    42,
+    50
+  ],
+  "points": [
+    {
+      "branch": "original",
+      "frame": 499,
+      "vertex": 42,
+      "sdf_mm": -0.09012052677634372,
+      "x_mm": -95.77864837646484,
+      "y_mm": -34.56166076660156,
+      "z_mm": -34.635047912597656,
+      "vx_mps": -1.537219762802124,
+      "vy_mps": 0.021358951926231384,
+      "vz_mps": -15.197044372558594,
+      "displacement_mm": 0.15559031069278717,
+      "speed_mps": 15.274608612060547
+    },
+    {
+      "branch": "original",
+      "frame": 499,
+      "vertex": 50,
+      "sdf_mm": -0.4471699786413335,
+      "x_mm": -90.46368408203125,
+      "y_mm": -47.10663986206055,
+      "z_mm": -45.81963348388672,
+      "vx_mps": -1.3731273412704468,
+      "vy_mps": -15.15634822845459,
+      "vz_mps": -6.016487121582031,
+      "displacement_mm": 1.0956000089645386,
+      "speed_mps": 16.36454963684082
+    },
+    {
+      "branch": "original",
+      "frame": 500,
+      "vertex": 42,
+      "sdf_mm": -0.16406846941430606,
+      "x_mm": -95.55931854248047,
+      "y_mm": -34.455989837646484,
+      "z_mm": -34.57006072998047,
+      "vx_mps": -1.419496774673462,
+      "vy_mps": 0.014825623482465744,
+      "vz_mps": -15.42959213256836,
+      "displacement_mm": 0.28925278782844543,
+      "speed_mps": 15.494757652282715
+    },
+    {
+      "branch": "original",
+      "frame": 500,
+      "vertex": 50,
+      "sdf_mm": -0.7089512546397272,
+      "x_mm": -89.60494995117188,
+      "y_mm": -46.899105072021484,
+      "z_mm": -45.801307678222656,
+      "vx_mps": -1.3150722980499268,
+      "vy_mps": -15.76401424407959,
+      "vz_mps": -6.585332870483398,
+      "displacement_mm": 1.7903876304626465,
+      "speed_mps": 17.134763717651367
+    },
+    {
+      "branch": "original",
+      "frame": 501,
+      "vertex": 42,
+      "sdf_mm": 0.08073399493632118,
+      "x_mm": -95.2200927734375,
+      "y_mm": -34.44746780395508,
+      "z_mm": -34.92073440551758,
+      "vx_mps": -1.9008914232254028,
+      "vy_mps": 0.27525919675827026,
+      "vz_mps": -14.940006256103516,
+      "displacement_mm": 0.5379425883293152,
+      "speed_mps": 15.062966346740723
+    },
+    {
+      "branch": "original",
+      "frame": 501,
+      "vertex": 50,
+      "sdf_mm": -0.7626548082110995,
+      "x_mm": -88.46812438964844,
+      "y_mm": -46.7929801940918,
+      "z_mm": -46.09025955200195,
+      "vx_mps": -1.0407893657684326,
+      "vy_mps": -15.470766067504883,
+      "vz_mps": -7.647398948669434,
+      "displacement_mm": 2.7460217475891113,
+      "speed_mps": 17.289030075073242
+    },
+    {
+      "branch": "mode16",
+      "frame": 499,
+      "vertex": 42,
+      "sdf_mm": -0.8761823540841399,
+      "x_mm": -100.46149444580078,
+      "y_mm": -30.26194953918457,
+      "z_mm": -38.3754768371582,
+      "vx_mps": -1.9378498792648315,
+      "vy_mps": 10.676779747009277,
+      "vz_mps": 13.896156311035156,
+      "displacement_mm": 7.3320417404174805,
+      "speed_mps": 17.630996704101562
+    },
+    {
+      "branch": "mode16",
+      "frame": 499,
+      "vertex": 50,
+      "sdf_mm": 4.382015175139567,
+      "x_mm": -89.85401916503906,
+      "y_mm": -51.67762756347656,
+      "z_mm": -47.60926818847656,
+      "vx_mps": 1.7800748348236084,
+      "vy_mps": -1.9025905132293701,
+      "vz_mps": -0.8023864030838013,
+      "displacement_mm": 4.39616584777832,
+      "speed_mps": 2.7262320518493652
+    },
+    {
+      "branch": "mode16",
+      "frame": 500,
+      "vertex": 42,
+      "sdf_mm": -0.8761823540841399,
+      "x_mm": -100.46149444580078,
+      "y_mm": -30.26194953918457,
+      "z_mm": -38.3754768371582,
+      "vx_mps": -1.93757963180542,
+      "vy_mps": 10.67529010772705,
+      "vz_mps": 13.894218444824219,
+      "displacement_mm": 7.3320417404174805,
+      "speed_mps": 17.628538131713867
+    },
+    {
+      "branch": "mode16",
+      "frame": 500,
+      "vertex": 50,
+      "sdf_mm": 4.044065121767615,
+      "x_mm": -88.81097412109375,
+      "y_mm": -51.522090911865234,
+      "z_mm": -47.35054016113281,
+      "vx_mps": -0.20452749729156494,
+      "vy_mps": -2.7240352630615234,
+      "vz_mps": -0.9078246355056763,
+      "displacement_mm": 4.605355262756348,
+      "speed_mps": 2.878601312637329
+    },
+    {
+      "branch": "mode16",
+      "frame": 501,
+      "vertex": 42,
+      "sdf_mm": -0.8761823540841399,
+      "x_mm": -100.46149444580078,
+      "y_mm": -30.26194953918457,
+      "z_mm": -38.3754768371582,
+      "vx_mps": -1.93757963180542,
+      "vy_mps": 10.67529010772705,
+      "vz_mps": 13.894218444824219,
+      "displacement_mm": 7.3320417404174805,
+      "speed_mps": 17.628538131713867
+    },
+    {
+      "branch": "mode16",
+      "frame": 501,
+      "vertex": 50,
+      "sdf_mm": 3.3505171925402815,
+      "x_mm": -88.22169494628906,
+      "y_mm": -51.01198959350586,
+      "z_mm": -46.87120819091797,
+      "vx_mps": -0.4330928921699524,
+      "vy_mps": -4.700973987579346,
+      "vz_mps": -1.550402045249939,
+      "displacement_mm": 4.466551780700684,
+      "speed_mps": 4.9689507484436035
+    }
+  ],
+  "metrics": [
+    {
+      "branch": "original",
+      "frame": "499",
+      "min_sdf_m": "-0.0098909377212603178",
+      "inside_vertices": "30",
+      "invalid_sdf_vertices": "0",
+      "toe_escape_mm": "38.301883697509766",
+      "max_speed_mps": "44.673179626464844"
+    },
+    {
+      "branch": "original",
+      "frame": "500",
+      "min_sdf_m": "-0.0098957413580366659",
+      "inside_vertices": "30",
+      "invalid_sdf_vertices": "0",
+      "toe_escape_mm": "38.400970458984375",
+      "max_speed_mps": "44.687385559082031"
+    },
+    {
+      "branch": "original",
+      "frame": "501",
+      "min_sdf_m": "-0.0098873539735021155",
+      "inside_vertices": "29",
+      "invalid_sdf_vertices": "0",
+      "toe_escape_mm": "38.487373352050781",
+      "max_speed_mps": "44.671287536621094"
+    },
+    {
+      "branch": "mode16",
+      "frame": "499",
+      "min_sdf_m": "-0.00087618235408413992",
+      "inside_vertices": "4",
+      "invalid_sdf_vertices": "3",
+      "toe_escape_mm": "19.119277954101562",
+      "max_speed_mps": "36.079143524169922"
+    },
+    {
+      "branch": "mode16",
+      "frame": "500",
+      "min_sdf_m": "-0.00087618235408413992",
+      "inside_vertices": "4",
+      "invalid_sdf_vertices": "6",
+      "toe_escape_mm": "19.119277954101562",
+      "max_speed_mps": "17.628536224365234"
+    },
+    {
+      "branch": "mode16",
+      "frame": "501",
+      "min_sdf_m": "-0.00087618235408413992",
+      "inside_vertices": "4",
+      "invalid_sdf_vertices": "9",
+      "toe_escape_mm": "19.119277954101562",
+      "max_speed_mps": "17.628536224365234"
+    }
+  ],
+  "face_only_witness": {
+    "frame": 499,
+    "cloth_face": 9,
+    "vertices": [
+      16,
+      11,
+      13
+    ],
+    "vertex_sdf_mm": [
+      2.542375900817737,
+      4.218055599200321,
+      0.07400413848272629
+    ],
+    "foot_face": 1629,
+    "intersection_points": [
+      [
+        -0.0967552587389946,
+        -0.04454881325364113,
+        0.01904691755771637
+      ],
+      [
+        -0.0968298390507698,
+        -0.04449503496289253,
+        0.018710734322667122
+      ]
+    ]
+  },
+  "initialization_max_shift_mm": 28.748363494873047,
+  "limits": [
+    "Already existing penetration at frame 498",
+    "Late switch to mode 16; not mode 16 from frame 0",
+    "Static first foot obstacle",
+    "SDF out-of-grid values are excluded and counted separately"
+  ]
+}

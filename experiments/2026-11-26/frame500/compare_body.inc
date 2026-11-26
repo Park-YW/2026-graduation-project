@@ -80,4 +80,3 @@
  std::cout<<"Completed same-state comparison at frame "<<forkFrame<<std::endl;
  return 0;
 }
-
