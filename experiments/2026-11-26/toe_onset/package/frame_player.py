@@ -2,6 +2,7 @@
 from pathlib import Path
 import numpy as np
 import hashlib
+import json
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from geometry import front_distance
@@ -87,6 +88,53 @@ def local_view(z):
     layout(fig,z,scene,True)
     annotations=[a.to_plotly_json() for a in fig.layout.annotations]
     fig.frames=[go.Frame(name=str(f),data=moving('original',f)+moving('mode16',f),traces=dynamic,layout=dict(annotations=annotations[:-1]+[dict(annotations[-1],text=caption(z,f,True))])) for f in FRAMES]
+    return add_foot_reference(fig,z)
+
+
+def add_foot_reference(fig,z):
+    reference=json.loads(Path(__file__).with_name('face9_foot_reference.json').read_text(encoding='utf8'))
+    assert reference['cloth_face']==FACE
+    foot=z['obstacle_vertices']*1000;foot_faces=z['obstacle_faces']
+    records=reference['frames'];indices=[]
+    def traces(frame,showlegend):
+        rec=records[str(frame)]
+        contact=set(rec['contact_vertices']);tested=set(rec['tested_vertices']);cached=set(rec['cached_vertices'])
+        groups=[(sorted(cached-tested),'#bbbbbb','발 검색 후보점',2.5,False),(sorted(tested-contact),'#008c9e','실제 검사한 발 정점',4,True),(sorted(contact),'#df3030','접촉 판정 면의 발 정점',5,True)]
+        result=[]
+        for ids,color,name,size,labels in groups:
+            points=foot[ids] if ids else np.empty((0,3))
+            result.append(go.Scatter3d(x=points[:,0],y=points[:,1],z=points[:,2],mode='markers+text' if labels else 'markers',text=[f'F{i}' for i in ids],textposition='top center',textfont=dict(size=10,color=color),customdata=ids,marker=dict(color=color,size=size),name=name,showlegend=showlegend,hovertemplate='발 정점 %{customdata}<br>x=%{x:.5f} mm<br>y=%{y:.5f} mm<br>z=%{z:.5f} mm<extra>'+name+'</extra>'))
+        # Draw only the tested foot faces as a thin wireframe, not the full foot.
+        xyz=[]
+        for fi in rec['tested_faces']:
+            tri=foot[foot_faces[fi]]
+            xyz.extend([*tri,tri[0],[np.nan,np.nan,np.nan]])
+        xyz=np.asarray(xyz).reshape(-1,3)
+        result.append(go.Scatter3d(x=xyz[:,0],y=xyz[:,1],z=xyz[:,2],mode='lines',line=dict(color='#629ba3',width=1),name='검사한 발 삼각형',showlegend=showlegend,hoverinfo='skip'))
+        return result
+    for col in [1,2]:
+        for t in traces(343,col==2):
+            indices.append(len(fig.data));fig.add_trace(t,row=1,col=col)
+    allids=sorted(set().union(*(set(r['cached_vertices']) for r in records.values())))
+    limits=foot[allids]
+    for scene in [fig.layout.scene,fig.layout.scene2]:
+        for k,axis in enumerate([scene.xaxis,scene.yaxis,scene.zaxis]):
+            axis.range=[min(axis.range[0],float(limits[:,k].min()-2)),max(axis.range[1],float(limits[:,k].max()+2))]
+    updated=[]
+    for frame in fig.frames:
+        number=int(frame.name);rec=records[frame.name]
+        anns=[a.to_plotly_json() for a in frame.layout.annotations]
+        anns[0]['text']='원본 · 발 점은 오른쪽 검사점의 위치 참고'
+        anns[1]['text']='16번 · 면 9가 실제 검사한 발 점'
+        anns[-1]['text']+=f"<br>발 정점: 후보 {len(rec['cached_vertices'])} / 실제 검사 {len(rec['tested_vertices'])} / 접촉 판정 {len(rec['contact_vertices'])} (해당 프레임 전체 합집합)"
+        updated.append(go.Frame(name=frame.name,data=list(frame.data)+traces(number,False)+traces(number,True),traces=list(frame.traces)+indices,layout=dict(annotations=anns)))
+    fig.frames=updated
+    # Open on the actual onset, so reference points are visible immediately.
+    first=next(f for f in fig.frames if f.name=='343')
+    for index,t in zip(first.traces,first.data):fig.data[index].update(t.to_plotly_json())
+    fig.layout.annotations=first.layout.annotations
+    fig.layout.sliders[0].active=1
+    fig.update_layout(height=760,margin=dict(t=145,b=140),legend=dict(orientation='h',y=-.12))
     return fig
 
 def save_player(fig,path,title,description):

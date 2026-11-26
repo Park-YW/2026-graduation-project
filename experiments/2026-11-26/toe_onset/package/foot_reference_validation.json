@@ -1,0 +1,7 @@
+{
+  "equal_saved_arrays": 1206,
+  "trace_rows": 592919,
+  "total_unique_tested_faces": 15,
+  "total_unique_tested_vertices": 18,
+  "production_collision_code_changed": false
+}

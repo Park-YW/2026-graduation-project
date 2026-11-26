@@ -1,0 +1,17 @@
+from pathlib import Path
+h=Path(__file__).parent;repo=h.parents[2]
+s=(repo/'MADYPG/src/mesh/SweptFaceContact.h').read_text(encoding='utf-8-sig')
+s=s.replace('#include <numeric>','#include <numeric>\n#include <functional>')
+s=s.replace('  std::vector<Real> fraction;','  std::vector<Real> fraction;\n  std::function<void(int,int,int)> tracePair;\n  int sourceFaceCount=0;\n  std::vector<int> sourceFaceIds;')
+s=s.replace('const auto& o=obstacle[j];if(!o.box.intersects(bounds))continue;','const auto& o=obstacle[j];\n        const int faceIndex=int(&f-cloth.data());\n        if(tracePair)tracePair(faceIndex,sourceFaceIds[j],0);\n        if(!o.box.intersects(bounds))continue;\n        if(tracePair)tracePair(faceIndex,sourceFaceIds[j],1);')
+s=s.replace('Plane plane;if(!needsContact(a,b,o,plane))continue;','Plane plane;if(!needsContact(a,b,o,plane))continue;\n        if(tracePair)tracePair(faceIndex,sourceFaceIds[j],2);')
+s=s.replace(' public:\n',' public:\n  void setTrace(std::function<void(int,int,int)> cb){tracePair=std::move(cb);}\n')
+s=s.replace('V n=(b-a).cross(c-a); if(n.squaredNorm()', 'const int sourceId=sourceFaceCount++;\n    V n=(b-a).cross(c-a); if(n.squaredNorm()')
+s=s.replace('obstacle.push_back(o);','obstacle.push_back(o);sourceFaceIds.push_back(sourceId);')
+(h/'SweptFaceContactTrace.h').write_text(s,encoding='utf8')
+s=(h/'compare.cpp').read_text(encoding='utf8').replace('#include "mesh/SweptFaceContact.h"','#include "SweptFaceContactTrace.h"')
+s=s.replace(' // original_check is an independent', ' std::ofstream traceFile(rootOut+"/face9_foot_pairs.csv");traceFile<<"frame,iteration,stage,foot_face\\n";int traceFrame=0,traceIteration=-1;\n // original_check is an independent')
+s=s.replace('restore();saveState(branch+"/input");SweptFaceContact contact;','restore();saveState(branch+"/input");SweptFaceContact contact;\n  if(branch=="mode16")contact.setTrace([&](int face,int obstacle,int stage){if(face==9)traceFile<<traceFrame<<","<<traceIteration<<","<<stage<<","<<obstacle<<"\\n";});')
+s=s.replace('   const bool detailed=', '   traceFrame=frame;traceIteration=-1;\n   const bool detailed=')
+s=s.replace('if(branch=="mode16")contact.limitMotion(pd);','if(branch=="mode16"){traceIteration=int(iteration);contact.limitMotion(pd);}')
+(h/'trace_compare.cpp').write_text(s,encoding='utf8')
