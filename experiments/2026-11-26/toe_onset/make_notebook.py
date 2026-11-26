@@ -191,3 +191,7 @@ md('''## 결론
 nb=nbf.v4.new_notebook(cells=c,metadata={'kernelspec':{'display_name':'Python 3','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.13'}})
 nbf.write(nb,P/'발끝_관통시작_비교.ipynb')
 print('Created',len(c),'cells')
+
+# Keep the requested appended visualizations when regenerating this notebook.
+import runpy
+runpy.run_path(str(H/"append_frame_players.py"),run_name="__main__")

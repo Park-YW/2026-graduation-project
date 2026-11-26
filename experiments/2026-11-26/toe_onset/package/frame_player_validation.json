@@ -1,0 +1,35 @@
+{
+  "frames": [
+    342,
+    343,
+    344,
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    352,
+    353,
+    354,
+    355,
+    356,
+    357,
+    358,
+    359,
+    360,
+    361,
+    362,
+    363
+  ],
+  "same_triangle_coordinates_match_raw": true,
+  "synchronized_trace_mapping": true,
+  "fixed_equal_scene_ranges": true,
+  "unique_notebook_player_ids": [
+    "frame-player-1915cc7b19a2",
+    "frame-player-a8b7d22386ef"
+  ],
+  "notebook_execution_errors": 0,
+  "browser_interaction_test": "not performed: browser policy blocks file URLs"
+}
