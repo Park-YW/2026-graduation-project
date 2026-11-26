@@ -1,0 +1,39 @@
+{
+  "equal_reference_arrays": 1206,
+  "input_states_equal": true,
+  "all_positions_velocities_finite": true,
+  "calls": {
+    "original": 0,
+    "16": 26,
+    "16-1": 5
+  },
+  "frames": [
+    343,
+    543
+  ],
+  "trials": 5,
+  "threads": 1,
+  "speedup_vs_16": 1.8958176043150552,
+  "time_reduction_percent": 47.25230962493924,
+  "platform": "Windows-11-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "gui_frame343": {
+    "position": {
+      "exact_equal": true,
+      "max_abs_error": 0.0
+    },
+    "velocity": {
+      "exact_equal": true,
+      "max_abs_error": 0.0
+    },
+    "sdf": {
+      "exact_equal": true,
+      "max_abs_error": 0.0
+    }
+  },
+  "machine": {
+    "Name": "13th Gen Intel(R) Core(TM) i5-13600KF",
+    "NumberOfCores": 14,
+    "NumberOfLogicalProcessors": 20
+  }
+}

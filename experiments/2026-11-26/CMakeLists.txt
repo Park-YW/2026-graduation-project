@@ -35,3 +35,7 @@ add_custom_command(TARGET toe_onset_compare POST_BUILD COMMAND ${CMAKE_COMMAND} 
 add_executable(toe_contact_trace toe_onset/trace_compare.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
 target_link_libraries(toe_contact_trace PRIVATE study_pbd ZLIB::ZLIB)
 add_custom_command(TARGET toe_contact_trace POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:toe_contact_trace>")
+
+add_executable(mode16_1_benchmark mode16_1/benchmark.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(mode16_1_benchmark PRIVATE study_pbd ZLIB::ZLIB)
+add_custom_command(TARGET mode16_1_benchmark POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:mode16_1_benchmark>")

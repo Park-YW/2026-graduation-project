@@ -1,0 +1,1 @@
+{"fork_frame":342,"first_frame":343,"last_frame":543,"dt":0.001,"iterations":25,"threads":1,"warmups_per_mode":1,"measured_repeats":5,"mode16_calls":26,"mode16_1_calls":5,"mode16_1_schedule":[5,10,15,20,25],"initialization_passes_both_modes":5,"timed_scope":"force + initialization if first frame + physics; excludes output, SDF diagnostics and rendering"}
