@@ -1,0 +1,10 @@
+{
+  "start_state": 342,
+  "first_frame": 343,
+  "last_frame": 543,
+  "frames_after_onset": 200,
+  "prior_arrays_exactly_reproduced": 948,
+  "original_check_first_3_frames": "exact",
+  "input_states": "identical",
+  "finite_positions_and_velocities": true
+}
