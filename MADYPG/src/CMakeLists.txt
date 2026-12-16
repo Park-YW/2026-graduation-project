@@ -194,3 +194,7 @@ if(MADYPG_DIAGNOSTICS)
   get_target_property(diagnostic_libraries mesh2yarns LINK_LIBRARIES)
   target_link_libraries(yarn_diagnostics PRIVATE ${diagnostic_libraries})
 endif()
+
+if(WIN32)
+  target_link_libraries(mesh2yarns PRIVATE opengl32 gdi32 user32)
+endif()

@@ -3,6 +3,7 @@
 #include "MainApplication.h"
 
 #include "io/load_scene.h"
+#include "mesh/FaceContactSchedule.h"
 
 #include <iomanip>
 #include <sstream>
@@ -216,7 +217,7 @@ MainApplication::MainApplication(const Arguments &arguments)
     else if (a == "--debug") _batchMode = true;
     else if (key == "--outputdir") { _outputDir = val; outputSpecified = true; }
     else if (key == "--sequence-start") _sequenceStart = std::stoi(val);
-    else if (key == "--physics-sequence") _physicsSequence = val == "16-1" ? 17 : std::stoi(val);
+    else if (key == "--physics-sequence") _physicsSequence = physicsSequenceFromName(val);
     else if (key == "--iterations") _debugIterations = std::stoi(val);
     else if (key == "--capture-frames") {
       std::istringstream values(val); std::string frame;
@@ -255,7 +256,7 @@ MainApplication::MainApplication(const Arguments &arguments)
   if (hidden && !_debugMode) throw std::runtime_error("--hidden requires --debug");
   _hiddenDebug = hidden;
   _draftForce = _debugForce; _draftDt = _debugDt;
-  if (_physicsSequence < 0 || _physicsSequence > 17) throw std::runtime_error("Invalid physics sequence");
+  if (_physicsSequence < 0 || _physicsSequence > kLastPhysicsSequence) throw std::runtime_error("Invalid physics sequence");
   if (_sequenceStart < 1) throw std::runtime_error("Invalid sequence start");
   _draftSequenceStart = _sequenceStart;
   _draftSequenceIndex = _physicsSequence;
@@ -1590,17 +1591,31 @@ void MainApplication::drawDebugWorkbench() {
     u8"14   수동 단계 조립 대조군",
     u8"15   마지막 투영 + 잔여 관통 재탐색",
     u8"16   베이스 메시 삼각형 연속 접촉",
-    u8"16-1   삼각형 접촉: 천 보정 5회마다"
+    u8"16-1   삼각형 접촉: 천 보정 5회마다",
+    u8"16-2   삼각형 접촉: GPU 면 검사 (실험용)",
+    u8"16-1-1   삼각형 접촉: 3회마다",
+    u8"16-1-2   삼각형 접촉: 2회마다",
+    u8"16-1-3   삼각형 접촉: 3회마다 + 마지막 반복 뒤",
+    u8"16-1-4   삼각형 접촉: 2회마다 + 마지막 반복 뒤",
+    u8"16-1-5   삼각형 접촉: 마지막 반복 뒤 1회",
+    u8"16-1-6   삼각형 접촉: 5회마다 + 평면 방향 이동 유지",
+    u8"16-1-7   삼각형 접촉: 5회마다 + 병렬 구조",
+    u8"16-1-8   삼각형 접촉: 3회마다 + 마지막 반복 뒤 + 병렬 구조",
+    u8"16-3   삼각형 접촉: 16번 + 평면 방향 이동 유지",
+    u8"16-1-9   삼각형 접촉: 5회마다 + 이동 제한 해제 (실험용)",
+    u8"17   삼각형 접촉: 5회마다 + CPU 병렬 처리 + 평면 방향 이동 유지",
+    u8"17-1   17 + 정점별 밀어내기 최대 10 mm"
   };
   ImGui::Text(u8"현재 물리 시퀀스  %s", sequences[_physicsSequence]);
   ImGui::SetNextItemWidth(365);
   ImGui::Combo(u8"물리 시퀀스", &_draftSequenceIndex, sequences, IM_ARRAYSIZE(sequences));
   ImGui::InputInt(u8"시퀀스 시작 프레임", &_draftSequenceStart);
   _draftSequenceStart = std::max(1, _draftSequenceStart);
-  ImGui::SliderFloat(u8"힘 배율 (Force)",&_draftForce,0.0f,5.0f,"%.3f");
-  ImGui::SliderFloat(u8"시간 간격 (dt, 초)",&_draftDt,0.0001f,0.005f,"%.6f");
-  ImGui::SliderFloat(u8"마찰 (Friction)",&_draftFriction,0.0f,1.0f,"%.3f");
-  ImGui::SliderInt(u8"반복 횟수 (Iterations)",&_draftIterations,1,100);
+  ImGui::InputFloat(u8"힘 배율 (Force)",&_draftForce,0.1f,1.0f,"%.7g");
+  ImGui::InputFloat(u8"시간 간격 (dt, 초)",&_draftDt,0.0001f,0.001f,"%.7g");
+  ImGui::InputFloat(u8"마찰 (Friction)",&_draftFriction,0.01f,0.1f,"%.7g");
+  ImGui::InputInt(u8"반복 횟수 (Iterations)",&_draftIterations,1,10);
+  ImGui::TextWrapped(u8"숫자를 직접 입력하거나 - / + 버튼으로 조절합니다. Ctrl을 누르면 큰 간격으로 조절합니다.");
   if(ImGui::Button(u8"설정 적용 + 초기화 (새 실험)")) {
     if(!std::isfinite(_draftForce) || !std::isfinite(_draftDt) ||
        !std::isfinite(_draftFriction) || _draftDt <= 0 || _draftFriction < 0 ||
@@ -1638,6 +1653,7 @@ void MainApplication::drawDebugWorkbench() {
       ImGui::TextColored(ImVec4(1.0f,0.85f,0.0f,1.0f),u8"노랑: 실 중심선이 접촉 여유 영역에 있음");
       ImGui::TextColored(ImVec4(0.05f,0.8f,0.25f,1.0f),u8"초록: 경계 바깥 / 회색: 판정 범위 밖");
       ImGui::Text(u8"현재 %d프레임: 내부 %zu / 여유 영역 %zu / 판정 불가 %zu",
+  static_assert(sizeof(sequences)/sizeof(sequences[0]) == kLastPhysicsSequence + 1, "one label per physics sequence");
           _yarnCollisionFrame,_yarnCollisionInside,_yarnCollisionContact,_yarnCollisionUnknown);
       ImGui::TextWrapped(u8"실 반지름과 실끼리의 충돌은 포함하지 않습니다. 표시 중에는 거리 계산으로 속도가 느려질 수 있습니다.");
     }

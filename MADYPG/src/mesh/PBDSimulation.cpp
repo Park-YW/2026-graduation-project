@@ -1,4 +1,4 @@
-﻿#include "PBDSimulation.h"
+#include "PBDSimulation.h"
 #include "SequenceProjection.h"
 #include "SweptFaceContact.h"
 #include "FaceContactSchedule.h"
@@ -570,6 +570,18 @@ void PBDSimulation::update() {
       auto& pd = m_model->getParticles();
       if (!faceContact) {
         faceContact = std::make_unique<SweptFaceContact>();
+        faceContact->maxPushMeters = faceContactMode(mode)->maxPushMeters;
+        faceContact->parallelKernels = faceContactMode(mode)->parallelKernels;
+        faceContact->slideClip = faceContactMode(mode)->slideClip;
+        faceContact->disableMotionLimit = faceContactMode(mode)->disableMotionLimit;
+        if(mode==18){
+          try {
+            auto gpu=std::make_shared<FaceContactGpu>();
+            faceContact->gpuKernel=[gpu](const FaceContactGpuInput& in,std::vector<FaceContactGpuInput::F4>& out){gpu->run(in,out);};
+          } catch(const std::exception& e) {
+            std::cerr<<"16-2 GPU unavailable; using CPU parallel reference: "<<e.what()<<std::endl;
+          }
+        }
         auto& obstacle = m_obstacles.front().mesh;
         for (const auto& f : obstacle.F.cpu()) {
           const auto ids = f.map();
@@ -579,7 +591,7 @@ void PBDSimulation::update() {
         faceContact->initialize(pd);
       }
       static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
-        if (shouldRunFaceContact(mode, iteration)) faceContact->limitMotion(pd);
+        if (shouldRunFaceContact(mode, iteration, total)) faceContact->limitMotion(pd);
       });
     } else if (mode >= 7 && mode <= 12) {
       static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
