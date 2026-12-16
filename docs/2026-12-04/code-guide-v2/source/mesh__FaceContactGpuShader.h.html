@@ -1,0 +1,91 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>mesh/FaceContactGpuShader.h</h1><p>천 면 하나당 GPU 작업 하나를 실행한다. 공유 정점을 직접 쓰지 않고 면의 세 모서리 출력만 기록한다. 역질량 0인 점은 보정하지 않는다. 내적 합산 순서와 나눗셈 정밀도를 맞춰 경계 판정 차이를 줄인다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> // Adapted from Claude face_kernel.comp; curPos.w carries inverse mass.</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #pragma once</span>
+<span class="line" id="L3"><a href="#L3">   3</a> inline constexpr const char* kFaceContactShader = R&quot;GLSL(</span>
+<span class="line" id="L4"><a href="#L4">   4</a> #version 430</span>
+<span class="line" id="L5"><a href="#L5">   5</a> // Face kernel of 16-2 as an OpenGL compute shader (one invocation per cloth face).</span>
+<span class="line" id="L6"><a href="#L6">   6</a> // Same steps as FaceContactLab::kernelFaces. Inputs are read-only; each invocation</span>
+<span class="line" id="L7"><a href="#L7">   7</a> // writes only its own three corner slots, so no ordering or locking is needed.</span>
+<span class="line" id="L8"><a href="#L8">   8</a> layout(local_size_x = 64) in;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> layout(std430, binding = 0) readonly buffer OldPos   { vec4 oldPos[]; };</span>
+<span class="line" id="L10"><a href="#L10">  10</a> layout(std430, binding = 1) readonly buffer CurPos   { vec4 curPos[]; };</span>
+<span class="line" id="L11"><a href="#L11">  11</a> layout(std430, binding = 2) readonly buffer Faces    { ivec4 faces[]; };      // xyz: vertex ids</span>
+<span class="line" id="L12"><a href="#L12">  12</a> layout(std430, binding = 3) readonly buffer ObsP0    { vec4 obsP0[]; };</span>
+<span class="line" id="L13"><a href="#L13">  13</a> layout(std430, binding = 4) readonly buffer ObsP1    { vec4 obsP1[]; };</span>
+<span class="line" id="L14"><a href="#L14">  14</a> layout(std430, binding = 5) readonly buffer ObsP2    { vec4 obsP2[]; };</span>
+<span class="line" id="L15"><a href="#L15">  15</a> layout(std430, binding = 6) readonly buffer ObsN     { vec4 obsN[]; };</span>
+<span class="line" id="L16"><a href="#L16">  16</a> layout(std430, binding = 7) readonly buffer PairStart{ int pairStart[]; };    // CSR: faces+1 entries</span>
+<span class="line" id="L17"><a href="#L17">  17</a> layout(std430, binding = 8) readonly buffer PairList { int pairList[]; };     // obstacle ids, ascending</span>
+<span class="line" id="L18"><a href="#L18">  18</a> layout(std430, binding = 9) writeonly buffer CornerOut { vec4 cornerOut[]; }; // push: xyz. clip: w=fraction, xyz=normal</span>
+<span class="line" id="L19"><a href="#L19">  19</a> uniform int clipPass;</span>
+<span class="line" id="L20"><a href="#L20">  20</a> uniform int faceCount;</span>
+<span class="line" id="L21"><a href="#L21">  21</a> const float skin = 0.00020;</span>
+<span class="line" id="L22"><a href="#L22">  22</a> </span>
+<span class="line" id="L23"><a href="#L23">  23</a> // Match Eigen Vector3 reduction order and prevent fused/reassociated arithmetic.</span>
+<span class="line" id="L24"><a href="#L24">  24</a> // Round division and square root through FP64: GLSL float operations permit</span>
+<span class="line" id="L25"><a href="#L25">  25</a> // implementation-dependent approximation, which can change the chosen plane.</span>
+<span class="line" id="L26"><a href="#L26">  26</a> float div32(float a,float b){return float(double(a)/double(b));}</span>
+<span class="line" id="L27"><a href="#L27">  27</a> vec3 div32v(vec3 a,float b){return vec3(div32(a.x,b),div32(a.y,b),div32(a.z,b));}</span>
+<span class="line" id="L28"><a href="#L28">  28</a> precise float dot3(vec3 a, vec3 b) { precise float x=a.x*b.x; precise float y=a.y*b.y; precise float z=a.z*b.z; return x+(y+z); }</span>
+<span class="line" id="L29"><a href="#L29">  29</a> precise vec3 cross3(vec3 a, vec3 b) { precise vec3 c=vec3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x); return c; }</span>
+<span class="line" id="L30"><a href="#L30">  30</a> precise float low3(vec3 a, vec3 b, vec3 c, vec3 n)  { return min(dot3(n,a), min(dot3(n,b), dot3(n,c))); }</span>
+<span class="line" id="L31"><a href="#L31">  31</a> precise float high3(vec3 a, vec3 b, vec3 c, vec3 n) { return max(dot3(n,a), max(dot3(n,b), dot3(n,c))); }</span>
+<span class="line" id="L32"><a href="#L32">  32</a> </span>
+<span class="line" id="L33"><a href="#L33">  33</a> void main() {</span>
+<span class="line" id="L34"><a href="#L34">  34</a>   int f = int(gl_GlobalInvocationID.x);</span>
+<span class="line" id="L35"><a href="#L35">  35</a>   if (f &gt;= faceCount) return;</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   ivec3 id = faces[f].xyz;</span>
+<span class="line" id="L37"><a href="#L37">  37</a>   precise vec3 a[3]; vec3 b[3]; vec3 b0[3];</span>
+<span class="line" id="L38"><a href="#L38">  38</a>   for (int k = 0; k &lt; 3; ++k) { a[k] = oldPos[id[k]].xyz; b[k] = curPos[id[k]].xyz; b0[k] = b[k]; }</span>
+<span class="line" id="L39"><a href="#L39">  39</a>   precise vec3 lo = min(min(min(a[0],a[1]),a[2]), min(min(b[0],b[1]),b[2])) - skin;</span>
+<span class="line" id="L40"><a href="#L40">  40</a>   precise vec3 hi = max(max(max(a[0],a[1]),a[2]), max(max(b[0],b[1]),b[2])) + skin;</span>
+<span class="line" id="L41"><a href="#L41">  41</a>   precise float frac[3] = float[3](1.0, 1.0, 1.0);</span>
+<span class="line" id="L42"><a href="#L42">  42</a>   precise vec3 fracN[3] = vec3[3](vec3(0), vec3(0), vec3(0));</span>
+<span class="line" id="L43"><a href="#L43">  43</a> </span>
+<span class="line" id="L44"><a href="#L44">  44</a>   for (int s = pairStart[f]; s &lt; pairStart[f+1]; ++s) {</span>
+<span class="line" id="L45"><a href="#L45">  45</a>     int j = pairList[s];</span>
+<span class="line" id="L46"><a href="#L46">  46</a>     precise vec3 p0 = obsP0[j].xyz, p1 = obsP1[j].xyz, p2 = obsP2[j].xyz, on = obsN[j].xyz;</span>
+<span class="line" id="L47"><a href="#L47">  47</a>     precise vec3 olo = min(p0, min(p1, p2)), ohi = max(p0, max(p1, p2));</span>
+<span class="line" id="L48"><a href="#L48">  48</a>     if (any(greaterThan(olo, hi)) || any(lessThan(ohi, lo))) continue;</span>
+<span class="line" id="L49"><a href="#L49">  49</a> </span>
+<span class="line" id="L50"><a href="#L50">  50</a>     // separating-plane search: 11 axes, both directions</span>
+<span class="line" id="L51"><a href="#L51">  51</a>     precise vec3 ea[3] = vec3[3](a[1]-a[0], a[2]-a[1], a[0]-a[2]);</span>
+<span class="line" id="L52"><a href="#L52">  52</a>     precise vec3 eb[3] = vec3[3](p1-p0, p2-p1, p0-p2);</span>
+<span class="line" id="L53"><a href="#L53">  53</a>     precise float best = -3.402823466e+38; vec3 planeN = vec3(0); float planeLevel = 0.0; bool separated = false;</span>
+<span class="line" id="L54"><a href="#L54">  54</a>     for (int t = 0; t &lt; 11 &amp;&amp; !separated; ++t) {</span>
+<span class="line" id="L55"><a href="#L55">  55</a>       precise vec3 dir = t == 0 ? on : t == 1 ? cross3(ea[0], ea[1]) : cross3(ea[(t-2)/3], eb[(t-2)%3]);</span>
+<span class="line" id="L56"><a href="#L56">  56</a>       precise float len = float(sqrt(double(dot3(dir,dir))));</span>
+<span class="line" id="L57"><a href="#L57">  57</a>       if (len &lt; 1e-12) continue;</span>
+<span class="line" id="L58"><a href="#L58">  58</a>       precise vec3 n = div32v(dir,len);</span>
+<span class="line" id="L59"><a href="#L59">  59</a>       for (int side = 0; side &lt; 2; ++side) {</span>
+<span class="line" id="L60"><a href="#L60">  60</a>         precise float level = high3(p0, p1, p2, n);</span>
+<span class="line" id="L61"><a href="#L61">  61</a>         precise float gap = low3(a[0], a[1], a[2], n) - level;</span>
+<span class="line" id="L62"><a href="#L62">  62</a>         if (gap &gt;= skin*0.99 &amp;&amp; low3(b[0], b[1], b[2], n) - level &gt;= skin*0.99) { separated = true; break; }</span>
+<span class="line" id="L63"><a href="#L63">  63</a>         if (gap &gt; best) { best = gap; planeN = n; planeLevel = level; }</span>
+<span class="line" id="L64"><a href="#L64">  64</a>         n = -n;</span>
+<span class="line" id="L65"><a href="#L65">  65</a>       }</span>
+<span class="line" id="L66"><a href="#L66">  66</a>     }</span>
+<span class="line" id="L67"><a href="#L67">  67</a>     if (separated) continue;</span>
+<span class="line" id="L68"><a href="#L68">  68</a>     if (best &lt; 0.0) { planeN = on; planeLevel = high3(p0, p1, p2, on); }</span>
+<span class="line" id="L69"><a href="#L69">  69</a> </span>
+<span class="line" id="L70"><a href="#L70">  70</a>     for (int k = 0; k &lt; 3; ++k) {</span>
+<span class="line" id="L71"><a href="#L71">  71</a>       if (curPos[id[k]].w == 0.0) continue; // fixed vertices</span>
+<span class="line" id="L72"><a href="#L72">  72</a>       precise float end = dot3(planeN, b[k]) - planeLevel;</span>
+<span class="line" id="L73"><a href="#L73">  73</a>       if (end &gt;= skin) continue;</span>
+<span class="line" id="L74"><a href="#L74">  74</a>       if (clipPass != 0) {</span>
+<span class="line" id="L75"><a href="#L75">  75</a>         precise float start = dot3(planeN, a[k]) - planeLevel;</span>
+<span class="line" id="L76"><a href="#L76">  76</a>         if (start &gt; 0.0 &amp;&amp; end &lt; start) {</span>
+<span class="line" id="L77"><a href="#L77">  77</a>           precise float c = clamp(div32(start - skin*0.9, start - end), 0.0, 1.0);</span>
+<span class="line" id="L78"><a href="#L78">  78</a>           if (c &lt; frac[k]) { frac[k] = c; fracN[k] = planeN; }</span>
+<span class="line" id="L79"><a href="#L79">  79</a>         }</span>
+<span class="line" id="L80"><a href="#L80">  80</a>       } else {</span>
+<span class="line" id="L81"><a href="#L81">  81</a>         b[k] += (skin - end) * planeN;</span>
+<span class="line" id="L82"><a href="#L82">  82</a>         lo = min(lo, b[k]); hi = max(hi, b[k]);</span>
+<span class="line" id="L83"><a href="#L83">  83</a>       }</span>
+<span class="line" id="L84"><a href="#L84">  84</a>     }</span>
+<span class="line" id="L85"><a href="#L85">  85</a>   }</span>
+<span class="line" id="L86"><a href="#L86">  86</a>   for (int k = 0; k &lt; 3; ++k)</span>
+<span class="line" id="L87"><a href="#L87">  87</a>     cornerOut[3*f + k] = clipPass != 0 ? vec4(fracN[k], frac[k]) : vec4(b[k] - b0[k], 0.0);</span>
+<span class="line" id="L88"><a href="#L88">  88</a> }</span>
+<span class="line" id="L89"><a href="#L89">  89</a> </span>
+<span class="line" id="L90"><a href="#L90">  90</a> )GLSL&quot;;</span>
+</pre></html>

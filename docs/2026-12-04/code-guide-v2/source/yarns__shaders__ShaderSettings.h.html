@@ -1,0 +1,12 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>yarns/shaders/ShaderSettings.h</h1><p>실 계산 셰이더의 작업 그룹 크기를 정한다. 주석에 적힌 옛 FPS를 현재 장비 성능으로 사용하면 안 된다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #define DEFAULT_WRKGRPSIZE 8</span>
+<span class="line" id="L2"><a href="#L2">   2</a> // simple test on rib sweater &amp; rib_15 yarn model</span>
+<span class="line" id="L3"><a href="#L3">   3</a> // 4: 70fps</span>
+<span class="line" id="L4"><a href="#L4">   4</a> // 8: 74fps (best)</span>
+<span class="line" id="L5"><a href="#L5">   5</a> // 16: 66fps</span>
+<span class="line" id="L6"><a href="#L6">   6</a> // 32: 50fps</span>
+<span class="line" id="L7"><a href="#L7">   7</a> // 64: 48fps</span>
+<span class="line" id="L8"><a href="#L8">   8</a> // haven&#x27;t tested using different values for the shaders</span>
+<span class="line" id="L9"><a href="#L9">   9</a> // also note that this might strongly depend on the hardware used</span>
+<span class="line" id="L10"><a href="#L10">  10</a> #define SHELLMAPSHADER_WRKGRPSIZE DEFAULT_WRKGRPSIZE</span>
+<span class="line" id="L11"><a href="#L11">  11</a> #define DEFORMSHADER_WRKGRPSIZE DEFAULT_WRKGRPSIZE</span>
+</pre></html>

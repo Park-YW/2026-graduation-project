@@ -1,0 +1,136 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>mesh/FaceContactGpu.cpp</h1><p>실제 GPU 계산을 실행하는 Windows OpenGL 백엔드다. 숨겨진 별도 컨텍스트를 만들고 입력 버퍼 전달 → 셰이더 실행 → 결과 읽기를 수행한다. GUI와 검증 실행 파일이 같은 코드를 사용한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #include &quot;FaceContactGpu.h&quot;</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #include &quot;FaceContactGpuShader.h&quot;</span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &lt;stdexcept&gt;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;iostream&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;algorithm&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #ifdef _WIN32</span>
+<span class="line" id="L7"><a href="#L7">   7</a> #ifndef NOMINMAX</span>
+<span class="line" id="L8"><a href="#L8">   8</a> #define NOMINMAX</span>
+<span class="line" id="L9"><a href="#L9">   9</a> #endif</span>
+<span class="line" id="L10"><a href="#L10">  10</a> #include &lt;windows.h&gt;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> #include &lt;GL/gl.h&gt;</span>
+<span class="line" id="L12"><a href="#L12">  12</a> struct FaceContactGpu::Impl {</span>
+<span class="line" id="L13"><a href="#L13">  13</a> #define GL_FN(ret,name,...) using T_##name=ret(APIENTRY*)(__VA_ARGS__); T_##name name=nullptr</span>
+<span class="line" id="L14"><a href="#L14">  14</a> GL_FN(GLuint,glCreateShader,GLenum);</span>
+<span class="line" id="L15"><a href="#L15">  15</a> GL_FN(void,glShaderSource,GLuint,GLsizei,const char* const*,const GLint*);</span>
+<span class="line" id="L16"><a href="#L16">  16</a> GL_FN(void,glCompileShader,GLuint);</span>
+<span class="line" id="L17"><a href="#L17">  17</a> GL_FN(void,glGetShaderiv,GLuint,GLenum,GLint*);</span>
+<span class="line" id="L18"><a href="#L18">  18</a> GL_FN(void,glGetShaderInfoLog,GLuint,GLsizei,GLsizei*,char*);</span>
+<span class="line" id="L19"><a href="#L19">  19</a> GL_FN(GLuint,glCreateProgram,void);</span>
+<span class="line" id="L20"><a href="#L20">  20</a> GL_FN(void,glAttachShader,GLuint,GLuint);</span>
+<span class="line" id="L21"><a href="#L21">  21</a> GL_FN(void,glLinkProgram,GLuint);</span>
+<span class="line" id="L22"><a href="#L22">  22</a> GL_FN(void,glGetProgramiv,GLuint,GLenum,GLint*);</span>
+<span class="line" id="L23"><a href="#L23">  23</a> GL_FN(void,glGetProgramInfoLog,GLuint,GLsizei,GLsizei*,char*);</span>
+<span class="line" id="L24"><a href="#L24">  24</a> GL_FN(void,glUseProgram,GLuint);</span>
+<span class="line" id="L25"><a href="#L25">  25</a> GL_FN(GLint,glGetUniformLocation,GLuint,const char*);</span>
+<span class="line" id="L26"><a href="#L26">  26</a> GL_FN(void,glUniform1i,GLint,GLint);</span>
+<span class="line" id="L27"><a href="#L27">  27</a> GL_FN(void,glGenBuffers,GLsizei,GLuint*);</span>
+<span class="line" id="L28"><a href="#L28">  28</a> GL_FN(void,glBindBuffer,GLenum,GLuint);</span>
+<span class="line" id="L29"><a href="#L29">  29</a> GL_FN(void,glBufferData,GLenum,ptrdiff_t,const void*,GLenum);</span>
+<span class="line" id="L30"><a href="#L30">  30</a> GL_FN(void,glBufferSubData,GLenum,ptrdiff_t,ptrdiff_t,const void*);</span>
+<span class="line" id="L31"><a href="#L31">  31</a> GL_FN(void,glGetBufferSubData,GLenum,ptrdiff_t,ptrdiff_t,void*);</span>
+<span class="line" id="L32"><a href="#L32">  32</a> GL_FN(void,glBindBufferBase,GLenum,GLuint,GLuint);</span>
+<span class="line" id="L33"><a href="#L33">  33</a> GL_FN(void,glDispatchCompute,GLuint,GLuint,GLuint);</span>
+<span class="line" id="L34"><a href="#L34">  34</a> GL_FN(void,glMemoryBarrier,GLbitfield);</span>
+<span class="line" id="L35"><a href="#L35">  35</a> GL_FN(void,glGenQueries,GLsizei,GLuint*);</span>
+<span class="line" id="L36"><a href="#L36">  36</a> GL_FN(void,glBeginQuery,GLenum,GLuint);</span>
+<span class="line" id="L37"><a href="#L37">  37</a> GL_FN(void,glEndQuery,GLenum);</span>
+<span class="line" id="L38"><a href="#L38">  38</a> GL_FN(void,glGetQueryObjectui64v,GLuint,GLenum,unsigned long long*);</span>
+<span class="line" id="L39"><a href="#L39">  39</a> GL_FN(void,glDeleteShader,GLuint);</span>
+<span class="line" id="L40"><a href="#L40">  40</a> GL_FN(void,glDeleteProgram,GLuint);</span>
+<span class="line" id="L41"><a href="#L41">  41</a> GL_FN(void,glDeleteBuffers,GLsizei,const GLuint*);</span>
+<span class="line" id="L42"><a href="#L42">  42</a> </span>
+<span class="line" id="L43"><a href="#L43">  43</a>   HWND window=nullptr; HDC dc=nullptr; HGLRC context=nullptr;</span>
+<span class="line" id="L44"><a href="#L44">  44</a>   GLuint program=0,buffers[10]={}; size_t capacity[10]={}; bool staticUploaded=false;</span>
+<span class="line" id="L45"><a href="#L45">  45</a>   std::string renderer;</span>
+<span class="line" id="L46"><a href="#L46">  46</a>   struct Current {</span>
+<span class="line" id="L47"><a href="#L47">  47</a>     HDC dc=wglGetCurrentDC(); HGLRC context=wglGetCurrentContext();</span>
+<span class="line" id="L48"><a href="#L48">  48</a>     ~Current(){wglMakeCurrent(dc,context);}</span>
+<span class="line" id="L49"><a href="#L49">  49</a>   };</span>
+<span class="line" id="L50"><a href="#L50">  50</a>   static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){return DefWindowProcW(w,m,a,b);}</span>
+<span class="line" id="L51"><a href="#L51">  51</a>   void init(){</span>
+<span class="line" id="L52"><a href="#L52">  52</a>     Current previous;</span>
+<span class="line" id="L53"><a href="#L53">  53</a>     WNDCLASSW wc={};wc.style=CS_OWNDC;wc.lpfnWndProc=proc;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L&quot;MADYPGFaceCompute&quot;;</span>
+<span class="line" id="L54"><a href="#L54">  54</a>     if(!RegisterClassW(&amp;wc)&amp;&amp;GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error(&quot;GPU window class&quot;);</span>
+<span class="line" id="L55"><a href="#L55">  55</a>     window=CreateWindowW(wc.lpszClassName,L&quot;Face compute&quot;,WS_OVERLAPPEDWINDOW,0,0,16,16,nullptr,nullptr,wc.hInstance,nullptr);</span>
+<span class="line" id="L56"><a href="#L56">  56</a>     if(!window)throw std::runtime_error(&quot;GPU hidden context window&quot;); dc=GetDC(window);</span>
+<span class="line" id="L57"><a href="#L57">  57</a>     PIXELFORMATDESCRIPTOR p={};p.nSize=sizeof(p);p.nVersion=1;p.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;p.iPixelType=PFD_TYPE_RGBA;p.cColorBits=24;</span>
+<span class="line" id="L58"><a href="#L58">  58</a>     int format=ChoosePixelFormat(dc,&amp;p);if(!format||!SetPixelFormat(dc,format,&amp;p))throw std::runtime_error(&quot;GPU pixel format&quot;);</span>
+<span class="line" id="L59"><a href="#L59">  59</a>     context=wglCreateContext(dc);if(!context||!wglMakeCurrent(dc,context))throw std::runtime_error(&quot;GPU context&quot;);</span>
+<span class="line" id="L60"><a href="#L60">  60</a>     renderer=reinterpret_cast&lt;const char*&gt;(glGetString(GL_RENDERER));</span>
+<span class="line" id="L61"><a href="#L61">  61</a> #define LOAD(name) name=reinterpret_cast&lt;T_##name&gt;(wglGetProcAddress(#name));if(!name||reinterpret_cast&lt;intptr_t&gt;(name)&lt;=3||reinterpret_cast&lt;intptr_t&gt;(name)==-1)throw std::runtime_error(#name)</span>
+<span class="line" id="L62"><a href="#L62">  62</a>     LOAD(glCreateShader);</span>
+<span class="line" id="L63"><a href="#L63">  63</a>     LOAD(glShaderSource);</span>
+<span class="line" id="L64"><a href="#L64">  64</a>     LOAD(glCompileShader);</span>
+<span class="line" id="L65"><a href="#L65">  65</a>     LOAD(glGetShaderiv);</span>
+<span class="line" id="L66"><a href="#L66">  66</a>     LOAD(glGetShaderInfoLog);</span>
+<span class="line" id="L67"><a href="#L67">  67</a>     LOAD(glCreateProgram);</span>
+<span class="line" id="L68"><a href="#L68">  68</a>     LOAD(glAttachShader);</span>
+<span class="line" id="L69"><a href="#L69">  69</a>     LOAD(glLinkProgram);</span>
+<span class="line" id="L70"><a href="#L70">  70</a>     LOAD(glGetProgramiv);</span>
+<span class="line" id="L71"><a href="#L71">  71</a>     LOAD(glGetProgramInfoLog);</span>
+<span class="line" id="L72"><a href="#L72">  72</a>     LOAD(glUseProgram);</span>
+<span class="line" id="L73"><a href="#L73">  73</a>     LOAD(glGetUniformLocation);</span>
+<span class="line" id="L74"><a href="#L74">  74</a>     LOAD(glUniform1i);</span>
+<span class="line" id="L75"><a href="#L75">  75</a>     LOAD(glGenBuffers);</span>
+<span class="line" id="L76"><a href="#L76">  76</a>     LOAD(glBindBuffer);</span>
+<span class="line" id="L77"><a href="#L77">  77</a>     LOAD(glBufferData);</span>
+<span class="line" id="L78"><a href="#L78">  78</a>     LOAD(glBufferSubData);</span>
+<span class="line" id="L79"><a href="#L79">  79</a>     LOAD(glGetBufferSubData);</span>
+<span class="line" id="L80"><a href="#L80">  80</a>     LOAD(glBindBufferBase);</span>
+<span class="line" id="L81"><a href="#L81">  81</a>     LOAD(glDispatchCompute);</span>
+<span class="line" id="L82"><a href="#L82">  82</a>     LOAD(glMemoryBarrier);</span>
+<span class="line" id="L83"><a href="#L83">  83</a>     LOAD(glGenQueries);</span>
+<span class="line" id="L84"><a href="#L84">  84</a>     LOAD(glBeginQuery);</span>
+<span class="line" id="L85"><a href="#L85">  85</a>     LOAD(glEndQuery);</span>
+<span class="line" id="L86"><a href="#L86">  86</a>     LOAD(glGetQueryObjectui64v);</span>
+<span class="line" id="L87"><a href="#L87">  87</a>     LOAD(glDeleteShader);</span>
+<span class="line" id="L88"><a href="#L88">  88</a>     LOAD(glDeleteProgram);</span>
+<span class="line" id="L89"><a href="#L89">  89</a>     LOAD(glDeleteBuffers);</span>
+<span class="line" id="L90"><a href="#L90">  90</a> #undef LOAD</span>
+<span class="line" id="L91"><a href="#L91">  91</a>     GLint count=0;glGetIntegerv(0x90DB,&amp;count);if(count&lt;10)throw std::runtime_error(&quot;GPU needs ten compute SSBO blocks&quot;);</span>
+<span class="line" id="L92"><a href="#L92">  92</a>     glGetIntegerv(0x90DD,&amp;count);if(count&lt;10)throw std::runtime_error(&quot;GPU needs ten SSBO bindings&quot;);</span>
+<span class="line" id="L93"><a href="#L93">  93</a>     GLuint shader=glCreateShader(0x91B9);const char* source=kFaceContactShader;glShaderSource(shader,1,&amp;source,nullptr);glCompileShader(shader);</span>
+<span class="line" id="L94"><a href="#L94">  94</a>     GLint ok=0;char log[8192]={};glGetShaderiv(shader,0x8B81,&amp;ok);</span>
+<span class="line" id="L95"><a href="#L95">  95</a>     if(!ok){glGetShaderInfoLog(shader,sizeof(log),nullptr,log);glDeleteShader(shader);throw std::runtime_error(log);}</span>
+<span class="line" id="L96"><a href="#L96">  96</a>     program=glCreateProgram();glAttachShader(program,shader);glLinkProgram(program);glDeleteShader(shader);glGetProgramiv(program,0x8B82,&amp;ok);</span>
+<span class="line" id="L97"><a href="#L97">  97</a>     if(!ok){glGetProgramInfoLog(program,sizeof(log),nullptr,log);throw std::runtime_error(log);}</span>
+<span class="line" id="L98"><a href="#L98">  98</a>     glGenBuffers(10,buffers);glUseProgram(program);</span>
+<span class="line" id="L99"><a href="#L99">  99</a>     std::cout&lt;&lt;&quot;FACE_GPU_BACKEND,&quot;&lt;&lt;renderer&lt;&lt;&quot;,OpenGL=&quot;&lt;&lt;glGetString(GL_VERSION)&lt;&lt;std::endl;</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>   }</span>
+<span class="line" id="L101"><a href="#L101"> 101</a>   void upload(int slot,const void* data,size_t bytes){</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>     constexpr GLenum SSBO=0x90D2;</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>     glBindBuffer(SSBO,buffers[slot]);</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>     if(capacity[slot]&lt;std::max(bytes,size_t(16))){capacity[slot]=std::max(bytes,size_t(16));glBufferData(SSBO,capacity[slot],nullptr,0x88EA);}</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>     if(data&amp;&amp;bytes)glBufferSubData(SSBO,0,bytes,data);</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>     glBindBufferBase(SSBO,slot,buffers[slot]);</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>   }</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>   void run(const FaceContactGpuInput&amp; in,std::vector&lt;FaceContactGpuInput::F4&gt;&amp; out){</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>     Current previous;if(!wglMakeCurrent(dc,context))throw std::runtime_error(&quot;GPU activation&quot;);</span>
+<span class="line" id="L110"><a href="#L110"> 110</a>     glUseProgram(program);</span>
+<span class="line" id="L111"><a href="#L111"> 111</a>     upload(0,in.oldPosition.data(),in.oldPosition.size()*16);upload(1,in.position.data(),in.position.size()*16);</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>     if(!staticUploaded){</span>
+<span class="line" id="L113"><a href="#L113"> 113</a>       upload(2,in.faces.data(),in.faces.size()*16);upload(3,in.obstacle0.data(),in.obstacle0.size()*16);upload(4,in.obstacle1.data(),in.obstacle1.size()*16);upload(5,in.obstacle2.data(),in.obstacle2.size()*16);upload(6,in.normal.data(),in.normal.size()*16);staticUploaded=true;</span>
+<span class="line" id="L114"><a href="#L114"> 114</a>     }</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>     upload(7,in.starts.data(),in.starts.size()*4);upload(8,in.pairs.data(),in.pairs.size()*4);</span>
+<span class="line" id="L116"><a href="#L116"> 116</a>     out.resize(in.faces.size()*3);upload(9,nullptr,out.size()*16);</span>
+<span class="line" id="L117"><a href="#L117"> 117</a>     glUniform1i(glGetUniformLocation(program,&quot;clipPass&quot;),in.clip?1:0);glUniform1i(glGetUniformLocation(program,&quot;faceCount&quot;),int(in.faces.size()));</span>
+<span class="line" id="L118"><a href="#L118"> 118</a>     glDispatchCompute(GLuint((in.faces.size()+63)/64),1,1);</span>
+<span class="line" id="L119"><a href="#L119"> 119</a>     // BUFFER_UPDATE barrier makes shader stores visible to synchronous CPU readback.</span>
+<span class="line" id="L120"><a href="#L120"> 120</a>     glMemoryBarrier(0x0200|0x2000);glBindBuffer(0x90D2,buffers[9]);glGetBufferSubData(0x90D2,0,out.size()*16,out.data());</span>
+<span class="line" id="L121"><a href="#L121"> 121</a>     GLenum error=glGetError();if(error)throw std::runtime_error(&quot;Face GPU GL error &quot;+std::to_string(error));</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>   }</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>   ~Impl(){</span>
+<span class="line" id="L124"><a href="#L124"> 124</a>     Current previous;</span>
+<span class="line" id="L125"><a href="#L125"> 125</a>     if(context&amp;&amp;wglMakeCurrent(dc,context)){if(glDeleteBuffers)glDeleteBuffers(10,buffers);if(program&amp;&amp;glDeleteProgram)glDeleteProgram(program);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(context);}</span>
+<span class="line" id="L126"><a href="#L126"> 126</a>     if(dc&amp;&amp;window)ReleaseDC(window,dc);if(window)DestroyWindow(window);</span>
+<span class="line" id="L127"><a href="#L127"> 127</a>   }</span>
+<span class="line" id="L128"><a href="#L128"> 128</a> };</span>
+<span class="line" id="L129"><a href="#L129"> 129</a> #else</span>
+<span class="line" id="L130"><a href="#L130"> 130</a> struct FaceContactGpu::Impl {std::string renderer;void init(){throw std::runtime_error(&quot;16-2 GPU backend currently requires Windows WGL&quot;);}void run(const FaceContactGpuInput&amp;,std::vector&lt;FaceContactGpuInput::F4&gt;&amp;){}};</span>
+<span class="line" id="L131"><a href="#L131"> 131</a> #endif</span>
+<span class="line" id="L132"><a href="#L132"> 132</a> FaceContactGpu::FaceContactGpu():impl(new Impl){impl-&gt;init();}</span>
+<span class="line" id="L133"><a href="#L133"> 133</a> FaceContactGpu::~FaceContactGpu()=default;</span>
+<span class="line" id="L134"><a href="#L134"> 134</a> void FaceContactGpu::run(const FaceContactGpuInput&amp; i,std::vector&lt;FaceContactGpuInput::F4&gt;&amp; o){impl-&gt;run(i,o);}</span>
+<span class="line" id="L135"><a href="#L135"> 135</a> const std::string&amp; FaceContactGpu::renderer()const{return impl-&gt;renderer;}</span>
+</pre></html>

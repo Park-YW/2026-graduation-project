@@ -1,0 +1,185 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>yarns/PeriodicYarnPattern.cpp</h1><p>한 주기 실 패턴의 점·연결·주기 이동량·기준 길이를 읽는다. 주기 경계를 넘는 변은 이웃 타일로 연결된다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> </span>
+<span class="line" id="L2"><a href="#L2">   2</a> #include &quot;PeriodicYarnPattern.h&quot;</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;deque&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;fstream&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;iostream&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> #include &lt;limits&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a> </span>
+<span class="line" id="L9"><a href="#L9">   9</a> #include &quot;../utils/debug_logging.h&quot;</span>
+<span class="line" id="L10"><a href="#L10">  10</a> #include &quot;../utils/threadutils.h&quot;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> </span>
+<span class="line" id="L12"><a href="#L12">  12</a> // trim string from left and right (inc. comments)</span>
+<span class="line" id="L13"><a href="#L13">  13</a> static inline void trim(std::string &amp;, const std::string &amp;, const std::string &amp;,</span>
+<span class="line" id="L14"><a href="#L14">  14</a>                         const std::string &amp;);</span>
+<span class="line" id="L15"><a href="#L15">  15</a> static inline void trim(std::string &amp;str,</span>
+<span class="line" id="L16"><a href="#L16">  16</a>                         const std::string &amp;lchars  = &quot;\t\n\v\f\r &quot;,</span>
+<span class="line" id="L17"><a href="#L17">  17</a>                         const std::string &amp;rchars  = &quot;\t\n\v\f\r &quot;,</span>
+<span class="line" id="L18"><a href="#L18">  18</a>                         const std::string &amp;comment = &quot;#&quot;) {</span>
+<span class="line" id="L19"><a href="#L19">  19</a>   if (!comment.empty()) {</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     auto cpos = str.find(comment);</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     if (cpos != str.npos)</span>
+<span class="line" id="L22"><a href="#L22">  22</a>       str.erase(cpos);</span>
+<span class="line" id="L23"><a href="#L23">  23</a>   }</span>
+<span class="line" id="L24"><a href="#L24">  24</a>   str.erase(str.find_last_not_of(rchars) + 1);</span>
+<span class="line" id="L25"><a href="#L25">  25</a>   str.erase(0, str.find_first_not_of(lchars));</span>
+<span class="line" id="L26"><a href="#L26">  26</a> }</span>
+<span class="line" id="L27"><a href="#L27">  27</a> </span>
+<span class="line" id="L28"><a href="#L28">  28</a> // load a file consisting of blocks separated by empty lines into a deque(blocks)</span>
+<span class="line" id="L29"><a href="#L29">  29</a> // of deques(block) of strings(line)</span>
+<span class="line" id="L30"><a href="#L30">  30</a> std::deque&lt;std::deque&lt;std::string&gt;&gt; preload_chunks(const std::string &amp;);</span>
+<span class="line" id="L31"><a href="#L31">  31</a> std::deque&lt;std::deque&lt;std::string&gt;&gt; preload_chunks(</span>
+<span class="line" id="L32"><a href="#L32">  32</a>     const std::string &amp;filename) {</span>
+<span class="line" id="L33"><a href="#L33">  33</a>   std::deque&lt;std::deque&lt;std::string&gt;&gt; chunks;</span>
+<span class="line" id="L34"><a href="#L34">  34</a> </span>
+<span class="line" id="L35"><a href="#L35">  35</a>   std::ifstream ifs(filename);</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   if (!ifs) {</span>
+<span class="line" id="L37"><a href="#L37">  37</a>     Debug::msgassert(&quot;Couldn&#x27;t load pyp file!&quot;, bool(ifs));</span>
+<span class="line" id="L38"><a href="#L38">  38</a>     return chunks;</span>
+<span class="line" id="L39"><a href="#L39">  39</a>   }</span>
+<span class="line" id="L40"><a href="#L40">  40</a> </span>
+<span class="line" id="L41"><a href="#L41">  41</a>   std::string line;</span>
+<span class="line" id="L42"><a href="#L42">  42</a>   while (std::getline(ifs, line)) {</span>
+<span class="line" id="L43"><a href="#L43">  43</a>     trim(line);</span>
+<span class="line" id="L44"><a href="#L44">  44</a>     if (!line.empty()) {</span>
+<span class="line" id="L45"><a href="#L45">  45</a>       chunks.push_back({});</span>
+<span class="line" id="L46"><a href="#L46">  46</a>       chunks.back().push_back(line);</span>
+<span class="line" id="L47"><a href="#L47">  47</a>       while (std::getline(ifs, line)) {</span>
+<span class="line" id="L48"><a href="#L48">  48</a>         trim(line);</span>
+<span class="line" id="L49"><a href="#L49">  49</a>         if (line.empty())</span>
+<span class="line" id="L50"><a href="#L50">  50</a>           break;</span>
+<span class="line" id="L51"><a href="#L51">  51</a>         chunks.back().push_back(line);</span>
+<span class="line" id="L52"><a href="#L52">  52</a>       }</span>
+<span class="line" id="L53"><a href="#L53">  53</a>     }</span>
+<span class="line" id="L54"><a href="#L54">  54</a>   }</span>
+<span class="line" id="L55"><a href="#L55">  55</a>   return chunks;</span>
+<span class="line" id="L56"><a href="#L56">  56</a> }</span>
+<span class="line" id="L57"><a href="#L57">  57</a> </span>
+<span class="line" id="L58"><a href="#L58">  58</a> template &lt;typename value_type, int ncols, int options&gt;</span>
+<span class="line" id="L59"><a href="#L59">  59</a> void deserialize_matrix_chunk(</span>
+<span class="line" id="L60"><a href="#L60">  60</a>     const std::deque&lt;std::string&gt; &amp;chunk,</span>
+<span class="line" id="L61"><a href="#L61">  61</a>     Eigen::Matrix&lt;value_type, Eigen::Dynamic, ncols, options&gt; &amp;M) {</span>
+<span class="line" id="L62"><a href="#L62">  62</a>   assert(M.cols() &gt; 0);  // need to set size of M before calling this</span>
+<span class="line" id="L63"><a href="#L63">  63</a>   for (int i = 0; i &lt; int(chunk.size()) - 1; i++) {</span>
+<span class="line" id="L64"><a href="#L64">  64</a>     std::stringstream ss(chunk[i + 1]);</span>
+<span class="line" id="L65"><a href="#L65">  65</a>     for (int j = 0; j &lt; M.cols(); j++) {</span>
+<span class="line" id="L66"><a href="#L66">  66</a>       ss &gt;&gt; M(i, j);</span>
+<span class="line" id="L67"><a href="#L67">  67</a>     }</span>
+<span class="line" id="L68"><a href="#L68">  68</a>   }</span>
+<span class="line" id="L69"><a href="#L69">  69</a> }</span>
+<span class="line" id="L70"><a href="#L70">  70</a> </span>
+<span class="line" id="L71"><a href="#L71">  71</a> template void deserialize_matrix_chunk&lt;float, Eigen::Dynamic, Eigen::RowMajor&gt;(</span>
+<span class="line" id="L72"><a href="#L72">  72</a>     const std::deque&lt;std::string&gt; &amp;, MatrixGLf &amp;);</span>
+<span class="line" id="L73"><a href="#L73">  73</a> template void deserialize_matrix_chunk&lt;int, Eigen::Dynamic, Eigen::RowMajor&gt;(</span>
+<span class="line" id="L74"><a href="#L74">  74</a>     const std::deque&lt;std::string&gt; &amp;, MatrixXXRMi &amp;);</span>
+<span class="line" id="L75"><a href="#L75">  75</a> void deserialize_vector_chunk(const std::deque&lt;std::string&gt; &amp;,</span>
+<span class="line" id="L76"><a href="#L76">  76</a>                               std::vector&lt;scalar&gt; &amp;);</span>
+<span class="line" id="L77"><a href="#L77">  77</a> void deserialize_vector_chunk(const std::deque&lt;std::string&gt; &amp;chunk,</span>
+<span class="line" id="L78"><a href="#L78">  78</a>                               std::vector&lt;scalar&gt; &amp;V) {</span>
+<span class="line" id="L79"><a href="#L79">  79</a>   for (int i = 0; i &lt; int(chunk.size()) - 1; i++) {</span>
+<span class="line" id="L80"><a href="#L80">  80</a>     std::stringstream ss(chunk[i + 1]);</span>
+<span class="line" id="L81"><a href="#L81">  81</a>     ss &gt;&gt; V[i];</span>
+<span class="line" id="L82"><a href="#L82">  82</a>   }</span>
+<span class="line" id="L83"><a href="#L83">  83</a> }</span>
+<span class="line" id="L84"><a href="#L84">  84</a> </span>
+<span class="line" id="L85"><a href="#L85">  85</a> void PYP::deserialize(const std::string &amp;filename) {</span>
+<span class="line" id="L86"><a href="#L86">  86</a>   auto chunks = preload_chunks(filename);</span>
+<span class="line" id="L87"><a href="#L87">  87</a> </span>
+<span class="line" id="L88"><a href="#L88">  88</a>   for (auto &amp;chunk : chunks) {</span>
+<span class="line" id="L89"><a href="#L89">  89</a>     std::string &amp;header = chunk[0];  // assume trimmed</span>
+<span class="line" id="L90"><a href="#L90">  90</a>     trim(header);</span>
+<span class="line" id="L91"><a href="#L91">  91</a>     if (header == &quot;*pattern&quot;) {</span>
+<span class="line" id="L92"><a href="#L92">  92</a>       std::stringstream ss(chunk[1]);</span>
+<span class="line" id="L93"><a href="#L93">  93</a>       int n;</span>
+<span class="line" id="L94"><a href="#L94">  94</a>       ss &gt;&gt; this-&gt;px &gt;&gt; this-&gt;py &gt;&gt; this-&gt;r;</span>
+<span class="line" id="L95"><a href="#L95">  95</a>       ss &gt;&gt; n;</span>
+<span class="line" id="L96"><a href="#L96">  96</a>       this-&gt;Q.resize(n, 4);</span>
+<span class="line" id="L97"><a href="#L97">  97</a>       this-&gt;E.resize(n, 4);</span>
+<span class="line" id="L98"><a href="#L98">  98</a>       this-&gt;RL.resize(n);</span>
+<span class="line" id="L99"><a href="#L99">  99</a>       this-&gt;RefD1.resize(n, 3);</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>     } else if (header == &quot;*Q&quot;) {</span>
+<span class="line" id="L101"><a href="#L101"> 101</a>       deserialize_matrix_chunk(chunk, this-&gt;Q);</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>     } else if (header == &quot;*E&quot;) {</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>       deserialize_matrix_chunk(chunk, this-&gt;E);</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>     } else if (header == &quot;*RL&quot;) {</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>       deserialize_vector_chunk(chunk, this-&gt;RL);</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>     } else if (header == &quot;*RefD1&quot;) {</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>       deserialize_matrix_chunk(chunk, this-&gt;RefD1);</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>     }</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>   }</span>
+<span class="line" id="L110"><a href="#L110"> 110</a> </span>
+<span class="line" id="L111"><a href="#L111"> 111</a>   // set min Q because used a couple of times</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>   Qmin = Q.leftCols&lt;2&gt;().colwise().minCoeff();</span>
+<span class="line" id="L113"><a href="#L113"> 113</a> }</span>
+<span class="line" id="L114"><a href="#L114"> 114</a> </span>
+<span class="line" id="L115"><a href="#L115"> 115</a> void PYP::rectangulize()  // NOTE: untested, currently all the pyp files should</span>
+<span class="line" id="L116"><a href="#L116"> 116</a>                           // satisfy this by default</span>
+<span class="line" id="L117"><a href="#L117"> 117</a> {</span>
+<span class="line" id="L118"><a href="#L118"> 118</a>   if (VE.rows() != Q.rows())</span>
+<span class="line" id="L119"><a href="#L119"> 119</a>     recompute_VE_table();</span>
+<span class="line" id="L120"><a href="#L120"> 120</a> </span>
+<span class="line" id="L121"><a href="#L121"> 121</a>   // for each vert find di dj such that its position + di*py dj px is within</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>   // [minx,minx+px) etc apply its new position and apply di dj depending on</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>   // order to its incident edges</span>
+<span class="line" id="L124"><a href="#L124"> 124</a>   Vector2s minxy = Qmin;</span>
+<span class="line" id="L125"><a href="#L125"> 125</a>   // minxy &lt;&lt; 0,0;</span>
+<span class="line" id="L126"><a href="#L126"> 126</a> </span>
+<span class="line" id="L127"><a href="#L127"> 127</a>   for (int i = 0; i &lt; int(Q.rows()); i++) {</span>
+<span class="line" id="L128"><a href="#L128"> 128</a>     Vector2s xy = Q.row(i).head&lt;2&gt;();</span>
+<span class="line" id="L129"><a href="#L129"> 129</a>     int dx      = int(std::floor((xy[0] - minxy[0]) / px));</span>
+<span class="line" id="L130"><a href="#L130"> 130</a>     int dy      = int(std::floor((xy[1] - minxy[1]) / py));</span>
+<span class="line" id="L131"><a href="#L131"> 131</a> </span>
+<span class="line" id="L132"><a href="#L132"> 132</a>     if (dx != 0 || dy != 0) {</span>
+<span class="line" id="L133"><a href="#L133"> 133</a>       Q.row(i).head&lt;2&gt;() -= MakeVec(px * dx, py * dy);</span>
+<span class="line" id="L134"><a href="#L134"> 134</a>       E.row(VE(i, 0)).tail&lt;2&gt;() += MakeVec(dx, dy);  // modify prev edge</span>
+<span class="line" id="L135"><a href="#L135"> 135</a>       E.row(VE(i, 1)).tail&lt;2&gt;() -= MakeVec(dx, dy);  // modify next edge</span>
+<span class="line" id="L136"><a href="#L136"> 136</a>     }</span>
+<span class="line" id="L137"><a href="#L137"> 137</a>   }</span>
+<span class="line" id="L138"><a href="#L138"> 138</a> </span>
+<span class="line" id="L139"><a href="#L139"> 139</a>   assert(&quot;edge crossing multiple boundaries&quot; &amp;&amp; [&amp;]() {</span>
+<span class="line" id="L140"><a href="#L140"> 140</a>     for (int i = 0; i &lt; int(E.rows()); i++)</span>
+<span class="line" id="L141"><a href="#L141"> 141</a>       if (abs(E(i, 2)) + abs(E(i, 3)) &gt; 1)</span>
+<span class="line" id="L142"><a href="#L142"> 142</a>         return false;</span>
+<span class="line" id="L143"><a href="#L143"> 143</a>     return true;</span>
+<span class="line" id="L144"><a href="#L144"> 144</a>   }());</span>
+<span class="line" id="L145"><a href="#L145"> 145</a> }</span>
+<span class="line" id="L146"><a href="#L146"> 146</a> </span>
+<span class="line" id="L147"><a href="#L147"> 147</a> bool PYP::isPeriodicEdge(int eix) {</span>
+<span class="line" id="L148"><a href="#L148"> 148</a>   return !(E(eix, 2) == 0 &amp;&amp; E(eix, 3) == 0);</span>
+<span class="line" id="L149"><a href="#L149"> 149</a> }</span>
+<span class="line" id="L150"><a href="#L150"> 150</a> </span>
+<span class="line" id="L151"><a href="#L151"> 151</a> void PYP::recompute_VE_table() {</span>
+<span class="line" id="L152"><a href="#L152"> 152</a>   VE = MatrixXXRMi::Constant(</span>
+<span class="line" id="L153"><a href="#L153"> 153</a>       Q.rows(), 2, -1);  // vertex edge table: vix -&gt; [eix_prev, eix_next]</span>
+<span class="line" id="L154"><a href="#L154"> 154</a>   threadutils::parallel_for(0, int(E.rows()), [&amp;](int i) {</span>
+<span class="line" id="L155"><a href="#L155"> 155</a>     VE(E(i, 0), 1) = i;  // set as edge as next of its first vertex</span>
+<span class="line" id="L156"><a href="#L156"> 156</a>     VE(E(i, 1), 0) = i;  // and as prev of its second vertex</span>
+<span class="line" id="L157"><a href="#L157"> 157</a>   });</span>
+<span class="line" id="L158"><a href="#L158"> 158</a> }</span>
+<span class="line" id="L159"><a href="#L159"> 159</a> </span>
+<span class="line" id="L160"><a href="#L160"> 160</a> std::vector&lt;uint32_t&gt; PYP::compute_simple_yarns() {</span>
+<span class="line" id="L161"><a href="#L161"> 161</a>   if (VE.rows() != Q.rows())</span>
+<span class="line" id="L162"><a href="#L162"> 162</a>     recompute_VE_table();</span>
+<span class="line" id="L163"><a href="#L163"> 163</a> </span>
+<span class="line" id="L164"><a href="#L164"> 164</a>   std::vector&lt;uint32_t&gt; ixs;</span>
+<span class="line" id="L165"><a href="#L165"> 165</a>   ixs.reserve(E.rows());</span>
+<span class="line" id="L166"><a href="#L166"> 166</a> </span>
+<span class="line" id="L167"><a href="#L167"> 167</a>   for (int i = 0; i &lt; int(E.rows()); ++i) {</span>
+<span class="line" id="L168"><a href="#L168"> 168</a>     if (isPeriodicEdge(i)) {</span>
+<span class="line" id="L169"><a href="#L169"> 169</a>       int eix = i;</span>
+<span class="line" id="L170"><a href="#L170"> 170</a>       int vix = E(eix, 1);</span>
+<span class="line" id="L171"><a href="#L171"> 171</a>       ixs.push_back(vix);</span>
+<span class="line" id="L172"><a href="#L172"> 172</a>       eix = VE(vix, 1);</span>
+<span class="line" id="L173"><a href="#L173"> 173</a> </span>
+<span class="line" id="L174"><a href="#L174"> 174</a>       while (!isPeriodicEdge(eix)) {</span>
+<span class="line" id="L175"><a href="#L175"> 175</a>         vix = E(eix, 1);</span>
+<span class="line" id="L176"><a href="#L176"> 176</a>         ixs.push_back(vix);</span>
+<span class="line" id="L177"><a href="#L177"> 177</a>         eix = VE(vix, 1);</span>
+<span class="line" id="L178"><a href="#L178"> 178</a>       }</span>
+<span class="line" id="L179"><a href="#L179"> 179</a>       ixs.push_back(std::numeric_limits&lt;uint32_t&gt;::max());</span>
+<span class="line" id="L180"><a href="#L180"> 180</a>     }</span>
+<span class="line" id="L181"><a href="#L181"> 181</a>   }</span>
+<span class="line" id="L182"><a href="#L182"> 182</a> </span>
+<span class="line" id="L183"><a href="#L183"> 183</a>   return ixs;</span>
+<span class="line" id="L184"><a href="#L184"> 184</a> }</span>
+</pre></html>

@@ -1,0 +1,128 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>VectorBuffer.h</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>VectorBuffer.h</h1><p>2026-12-04 소스 스냅샷 · 127줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#ifndef __VECTORBUFFER__H__</span>
+<span class="line" id="L2"><a href="#L2">2</a>#define __VECTORBUFFER__H__</span>
+<span class="line" id="L3"><a href="#L3">3</a></span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &lt;Magnum/GL/Buffer.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">5</a>#include &lt;Corrade/Containers/Array.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">6</a>#include &lt;assert.h&gt;</span>
+<span class="line" id="L7"><a href="#L7">7</a></span>
+<span class="line" id="L8"><a href="#L8">8</a>// #include &lt;Eigen/Dense&gt;</span>
+<span class="line" id="L9"><a href="#L9">9</a>// #include &lt;Eigen/Core&gt;</span>
+<span class="line" id="L10"><a href="#L10">10</a>// #include &lt;type_traits&gt;</span>
+<span class="line" id="L11"><a href="#L11">11</a></span>
+<span class="line" id="L12"><a href="#L12">12</a>// Class that interfaces cpu and gpu data, where the cpu side is a vector</span>
+<span class="line" id="L13"><a href="#L13">13</a>// of some struct T, and the gpu side is a Magnum GL::Buffer.</span>
+<span class="line" id="L14"><a href="#L14">14</a>template &lt;typename T&gt;</span>
+<span class="line" id="L15"><a href="#L15">15</a>class VectorBuffer {</span>
+<span class="line" id="L16"><a href="#L16">16</a> public:</span>
+<span class="line" id="L17"><a href="#L17">17</a>  // reference to the cpu-data vector</span>
+<span class="line" id="L18"><a href="#L18">18</a>  std::vector&lt;T&gt;&amp; cpu() { return m_data; }</span>
+<span class="line" id="L19"><a href="#L19">19</a>  const std::vector&lt;T&gt;&amp; cpu() const { return m_data; }</span>
+<span class="line" id="L20"><a href="#L20">20</a>  // reference to the gpu-data GL::Buffer</span>
+<span class="line" id="L21"><a href="#L21">21</a>  Magnum::GL::Buffer&amp; gpu() { return m_buffer; }</span>
+<span class="line" id="L22"><a href="#L22">22</a>  const Magnum::GL::Buffer&amp; gpu() const { return m_buffer; }</span>
+<span class="line" id="L23"><a href="#L23">23</a></span>
+<span class="line" id="L24"><a href="#L24">24</a>  // upload the data from the cpu to the gpu buffer</span>
+<span class="line" id="L25"><a href="#L25">25</a>  void bufferData(Magnum::GL::BufferUsage bufferUsage =</span>
+<span class="line" id="L26"><a href="#L26">26</a>                      Magnum::GL::BufferUsage::StreamDraw) {</span>
+<span class="line" id="L27"><a href="#L27">27</a>    bool realloc = (m_allocatedGPUsize != m_data.size());</span>
+<span class="line" id="L28"><a href="#L28">28</a>    bufferData(realloc, bufferUsage);</span>
+<span class="line" id="L29"><a href="#L29">29</a>  }</span>
+<span class="line" id="L30"><a href="#L30">30</a>  void bufferData(bool realloc, Magnum::GL::BufferUsage bufferUsage =</span>
+<span class="line" id="L31"><a href="#L31">31</a>                                    Magnum::GL::BufferUsage::StreamDraw) {</span>
+<span class="line" id="L32"><a href="#L32">32</a>    if (realloc) {</span>
+<span class="line" id="L33"><a href="#L33">33</a>      m_buffer.setData({m_data.data(), uint32_t(m_data.size())}, bufferUsage);</span>
+<span class="line" id="L34"><a href="#L34">34</a>      m_allocatedGPUsize = m_data.size();</span>
+<span class="line" id="L35"><a href="#L35">35</a>    } else</span>
+<span class="line" id="L36"><a href="#L36">36</a>      m_buffer.setSubData(0, {m_data.data(), uint32_t(m_data.size())});</span>
+<span class="line" id="L37"><a href="#L37">37</a>  }</span>
+<span class="line" id="L38"><a href="#L38">38</a></span>
+<span class="line" id="L39"><a href="#L39">39</a>  // allocate memory on the GPU</span>
+<span class="line" id="L40"><a href="#L40">40</a>  void allocateGPU(size_t size, Magnum::GL::BufferUsage bufferUsage = Magnum::GL::BufferUsage::StreamDraw) {</span>
+<span class="line" id="L41"><a href="#L41">41</a>    m_buffer.setData({nullptr, sizeof(T)*size}, bufferUsage);</span>
+<span class="line" id="L42"><a href="#L42">42</a>    m_allocatedGPUsize = size;</span>
+<span class="line" id="L43"><a href="#L43">43</a>  }</span>
+<span class="line" id="L44"><a href="#L44">44</a></span>
+<span class="line" id="L45"><a href="#L45">45</a>  // return (a copy of the) data on the GPU </span>
+<span class="line" id="L46"><a href="#L46">46</a>  // this creates a dangling reference and invites crashes and bugs</span>
+<span class="line" id="L47"><a href="#L47">47</a>  // auto getGPUData() {</span>
+<span class="line" id="L48"><a href="#L48">48</a>  //   return Corrade::Containers::arrayCast&lt;T&gt;(m_buffer.data()); </span>
+<span class="line" id="L49"><a href="#L49">49</a>  // }</span>
+<span class="line" id="L50"><a href="#L50">50</a></span>
+<span class="line" id="L51"><a href="#L51">51</a>  // return (a copy of the) data on the GPU </span>
+<span class="line" id="L52"><a href="#L52">52</a>  Corrade::Containers::Array&lt;char&gt; getGPUData() {</span>
+<span class="line" id="L53"><a href="#L53">53</a>    return m_buffer.data();</span>
+<span class="line" id="L54"><a href="#L54">54</a>  }</span>
+<span class="line" id="L55"><a href="#L55">55</a></span>
+<span class="line" id="L56"><a href="#L56">56</a></span>
+<span class="line" id="L57"><a href="#L57">57</a>  size_t getGPUSize() const { return m_allocatedGPUsize; }</span>
+<span class="line" id="L58"><a href="#L58">58</a>  size_t getCPUSize() const { return m_data.size(); }</span>
+<span class="line" id="L59"><a href="#L59">59</a>  // void allocateCPU(size_t n) { m_data.resize(n); }</span>
+<span class="line" id="L60"><a href="#L60">60</a>  // void freeCPU() { m_data.clear(); }</span>
+<span class="line" id="L61"><a href="#L61">61</a></span>
+<span class="line" id="L62"><a href="#L62">62</a>  // NOTE: deprecate matrix-mapping of rows / entire arrays</span>
+<span class="line" id="L63"><a href="#L63">63</a>  // replaced through map-functions in respective structs T</span>
+<span class="line" id="L64"><a href="#L64">64</a></span>
+<span class="line" id="L65"><a href="#L65">65</a>  // // access (type-casted part of) a data row in the cpu array</span>
+<span class="line" id="L66"><a href="#L66">66</a>  // template &lt;typename _scalar, int _nelems, int _offset = 0&gt;</span>
+<span class="line" id="L67"><a href="#L67">67</a>  // auto row(size_t row) {</span>
+<span class="line" id="L68"><a href="#L68">68</a>  //   assert(row &lt; m_data.size() &amp;&amp; &quot;trying to access row outside of vector&quot;);</span>
+<span class="line" id="L69"><a href="#L69">69</a>  //   return Eigen::Map&lt;Eigen::Matrix&lt;_scalar, _nelems, 1, Eigen::ColMajor&gt;,</span>
+<span class="line" id="L70"><a href="#L70">70</a>  //                     Eigen::Unaligned&gt;(</span>
+<span class="line" id="L71"><a href="#L71">71</a>  //       reinterpret_cast&lt;_scalar*&gt;(&amp;m_data[row]) + _offset, _nelems);</span>
+<span class="line" id="L72"><a href="#L72">72</a>  // }</span>
+<span class="line" id="L73"><a href="#L73">73</a>  // // access (type-casted part of) a data row in the cpu array</span>
+<span class="line" id="L74"><a href="#L74">74</a>  // template &lt;typename _scalar, int _nelems, int _offset = 0&gt;</span>
+<span class="line" id="L75"><a href="#L75">75</a>  // auto row(size_t row) const {</span>
+<span class="line" id="L76"><a href="#L76">76</a>  //   assert(row &lt; m_data.size() &amp;&amp; &quot;trying to access row outside of vector&quot;);</span>
+<span class="line" id="L77"><a href="#L77">77</a>  //   return Eigen::Map&lt;const Eigen::Matrix&lt;_scalar, _nelems, 1, Eigen::ColMajor&gt;,</span>
+<span class="line" id="L78"><a href="#L78">78</a>  //                     Eigen::Unaligned&gt;(</span>
+<span class="line" id="L79"><a href="#L79">79</a>  //       reinterpret_cast&lt;const _scalar*&gt;(&amp;m_data[row]) + _offset, _nelems);</span>
+<span class="line" id="L80"><a href="#L80">80</a>  // }</span>
+<span class="line" id="L81"><a href="#L81">81</a></span>
+<span class="line" id="L82"><a href="#L82">82</a>  // template &lt;typename _scalar, int _ncols, int _offset = 0&gt;</span>
+<span class="line" id="L83"><a href="#L83">83</a>  // auto matrixView() {</span>
+<span class="line" id="L84"><a href="#L84">84</a>  //   // assert vec not empty?</span>
+<span class="line" id="L85"><a href="#L85">85</a>  //   // ...</span>
+<span class="line" id="L86"><a href="#L86">86</a></span>
+<span class="line" id="L87"><a href="#L87">87</a>  //   // estimate stride based on struct memory size compared to scalar size</span>
+<span class="line" id="L88"><a href="#L88">88</a>  //   constexpr int _stride = sizeof(T) / sizeof(_scalar);</span>
+<span class="line" id="L89"><a href="#L89">89</a></span>
+<span class="line" id="L90"><a href="#L90">90</a>  //   // in case of single column have to use colmajor vector, so this expression</span>
+<span class="line" id="L91"><a href="#L91">91</a>  //   // checks if _cols == 1 and defines either a rowmajor matrix type or a</span>
+<span class="line" id="L92"><a href="#L92">92</a>  //   // colmajor vector</span>
+<span class="line" id="L93"><a href="#L93">93</a>  //   typedef typename std::conditional&lt;</span>
+<span class="line" id="L94"><a href="#L94">94</a>  //       _ncols == 1,</span>
+<span class="line" id="L95"><a href="#L95">95</a>  //       Eigen::Map&lt;Eigen::Matrix&lt;_scalar, Eigen::Dynamic, 1, Eigen::ColMajor&gt;,</span>
+<span class="line" id="L96"><a href="#L96">96</a>  //                  Eigen::Unaligned, Eigen::Stride&lt;1, _stride&gt;&gt;,</span>
+<span class="line" id="L97"><a href="#L97">97</a>  //       Eigen::Map&lt;</span>
+<span class="line" id="L98"><a href="#L98">98</a>  //           Eigen::Matrix&lt;_scalar, Eigen::Dynamic, _ncols, Eigen::RowMajor&gt;,</span>
+<span class="line" id="L99"><a href="#L99">99</a>  //           Eigen::Unaligned, Eigen::Stride&lt;_stride, 1&gt;&gt;&gt;::type MapType;</span>
+<span class="line" id="L100"><a href="#L100">100</a>  //   return MapType(reinterpret_cast&lt;_scalar*&gt;(&amp;m_data[0]) + _offset, m_data.size(),</span>
+<span class="line" id="L101"><a href="#L101">101</a>  //                  _ncols);</span>
+<span class="line" id="L102"><a href="#L102">102</a>  // }</span>
+<span class="line" id="L103"><a href="#L103">103</a>  // template &lt;typename _scalar, int _ncols, int _offset = 0&gt;</span>
+<span class="line" id="L104"><a href="#L104">104</a>  // auto matrixView() const {</span>
+<span class="line" id="L105"><a href="#L105">105</a>  //   constexpr int _stride = sizeof(T) / sizeof(_scalar);</span>
+<span class="line" id="L106"><a href="#L106">106</a>  //   typedef typename std::conditional&lt;</span>
+<span class="line" id="L107"><a href="#L107">107</a>  //       _ncols == 1,</span>
+<span class="line" id="L108"><a href="#L108">108</a>  //       Eigen::Map&lt;const Eigen::Matrix&lt;_scalar, Eigen::Dynamic, 1, Eigen::ColMajor&gt;,</span>
+<span class="line" id="L109"><a href="#L109">109</a>  //                  Eigen::Unaligned, Eigen::Stride&lt;1, _stride&gt;&gt;,</span>
+<span class="line" id="L110"><a href="#L110">110</a>  //       Eigen::Map&lt;</span>
+<span class="line" id="L111"><a href="#L111">111</a>  //           const Eigen::Matrix&lt;_scalar, Eigen::Dynamic, _ncols, Eigen::RowMajor&gt;,</span>
+<span class="line" id="L112"><a href="#L112">112</a>  //           Eigen::Unaligned, Eigen::Stride&lt;_stride, 1&gt;&gt;&gt;::type MapType;</span>
+<span class="line" id="L113"><a href="#L113">113</a>  //   return MapType(reinterpret_cast&lt;const _scalar*&gt;(&amp;m_data[0]) + _offset, m_data.size(),</span>
+<span class="line" id="L114"><a href="#L114">114</a>  //                  _ncols);</span>
+<span class="line" id="L115"><a href="#L115">115</a>  // }</span>
+<span class="line" id="L116"><a href="#L116">116</a></span>
+<span class="line" id="L117"><a href="#L117">117</a>  VectorBuffer() {}</span>
+<span class="line" id="L118"><a href="#L118">118</a>  VectorBuffer(VectorBuffer&lt;T&gt; &amp;&amp; rhs) = default;</span>
+<span class="line" id="L119"><a href="#L119">119</a>  // VectorBuffer(const VectorBuffer&lt;T&gt; &amp; rhs) = default;</span>
+<span class="line" id="L120"><a href="#L120">120</a></span>
+<span class="line" id="L121"><a href="#L121">121</a> private:</span>
+<span class="line" id="L122"><a href="#L122">122</a>  Magnum::GL::Buffer m_buffer;</span>
+<span class="line" id="L123"><a href="#L123">123</a>  size_t m_allocatedGPUsize = 0u;</span>
+<span class="line" id="L124"><a href="#L124">124</a>  std::vector&lt;T&gt; m_data;</span>
+<span class="line" id="L125"><a href="#L125">125</a>};</span>
+<span class="line" id="L126"><a href="#L126">126</a></span>
+<span class="line" id="L127"><a href="#L127">127</a>#endif  // __VECTORBUFFER__H__</span>
+</pre></main></html>

@@ -1,0 +1,50 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>diagnostics.cpp</h1><p>OpenGL 실행 환경과 기능을 확인하는 별도 진단 프로그램이다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #include &lt;Magnum/Platform/Sdl2Application.h&gt;</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #include &lt;Magnum/GL/GL.h&gt;</span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &quot;yarns/YarnMapper.h&quot;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;iostream&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;limits&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;cmath&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> </span>
+<span class="line" id="L8"><a href="#L8">   8</a> class Diagnostics : public Magnum::Platform::Sdl2Application {</span>
+<span class="line" id="L9"><a href="#L9">   9</a> public:</span>
+<span class="line" id="L10"><a href="#L10">  10</a>   explicit Diagnostics(const Arguments&amp; args): Sdl2Application{args, Magnum::NoCreate} {</span>
+<span class="line" id="L11"><a href="#L11">  11</a>     Configuration conf;</span>
+<span class="line" id="L12"><a href="#L12">  12</a>     conf.setSize({64,64}).setWindowFlags(Configuration::WindowFlag::Hidden);</span>
+<span class="line" id="L13"><a href="#L13">  13</a>     create(conf);</span>
+<span class="line" id="L14"><a href="#L14">  14</a>   }</span>
+<span class="line" id="L15"><a href="#L15">  15</a>   void drawEvent() override {}</span>
+<span class="line" id="L16"><a href="#L16">  16</a>   int run() {</span>
+<span class="line" id="L17"><a href="#L17">  17</a>     YarnMapper ym;</span>
+<span class="line" id="L18"><a href="#L18">  18</a>     ym.m_settings.provider_type = YarnMapper::Settings::PBD;</span>
+<span class="line" id="L19"><a href="#L19">  19</a>     ym.m_settings.modelfolder = &quot;data/yarnmodels/model_rib_9&quot;;</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     ym.initialize();</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     for(int frame=0;frame&lt;=1000;++frame) {</span>
+<span class="line" id="L22"><a href="#L22">  22</a>       if(frame) { ym.m_settings.repeat_frame=false; ym.step(); }</span>
+<span class="line" id="L23"><a href="#L23">  23</a>       if(frame!=0 &amp;&amp; frame!=1 &amp;&amp; frame!=10 &amp;&amp; frame!=100 &amp;&amp; frame!=1000) continue;</span>
+<span class="line" id="L24"><a href="#L24">  24</a>       auto&amp; mesh=ym.getMeshSimulation()-&gt;getMesh();</span>
+<span class="line" id="L25"><a href="#L25">  25</a>       float lo=1e30f,hi=-1e30f; size_t bad=0;</span>
+<span class="line" id="L26"><a href="#L26">  26</a>       for(auto&amp; p:mesh.X.cpu()) { if(!p.map().allFinite()) ++bad; lo=std::min(lo,p.y); hi=std::max(hi,p.y); }</span>
+<span class="line" id="L27"><a href="#L27">  27</a>       std::cout&lt;&lt;&quot;DIAG frame=&quot;&lt;&lt;frame&lt;&lt;&quot; mesh y=[&quot;&lt;&lt;lo&lt;&lt;&quot;,&quot;&lt;&lt;hi&lt;&lt;&quot;] nonfinite=&quot;&lt;&lt;bad&lt;&lt;std::endl;</span>
+<span class="line" id="L28"><a href="#L28">  28</a>       ym.m_settings.repeat_frame=true;</span>
+<span class="line" id="L29"><a href="#L29">  29</a>       for(bool gpu:{true,false}) for(bool shell:{false,true}) {</span>
+<span class="line" id="L30"><a href="#L30">  30</a>         ym.m_settings.gpu_compute=gpu; ym.m_settings.shell_map=shell; ym.step();</span>
+<span class="line" id="L31"><a href="#L31">  31</a>         glMemoryBarrier(GL_ALL_BARRIER_BITS);</span>
+<span class="line" id="L32"><a href="#L32">  32</a>         auto bytes=ym.getVertexBuffer().getGPUData();</span>
+<span class="line" id="L33"><a href="#L33">  33</a>         auto verts=Corrade::Containers::arrayCast&lt;VertexWSData&gt;(bytes);</span>
+<span class="line" id="L34"><a href="#L34">  34</a>         Vector3s mn=Vector3s::Constant(1e30f),mx=-mn; size_t invalid=0, normals=0,n=0;</span>
+<span class="line" id="L35"><a href="#L35">  35</a>         for(auto i:ym.getIndexBuffer().cpu()) {</span>
+<span class="line" id="L36"><a href="#L36">  36</a>           if(i==std::numeric_limits&lt;uint32_t&gt;::max()) continue;</span>
+<span class="line" id="L37"><a href="#L37">  37</a>           auto&amp; p=verts[i]; ++n;</span>
+<span class="line" id="L38"><a href="#L38">  38</a>           if(!p.mapX().allFinite()) ++invalid;</span>
+<span class="line" id="L39"><a href="#L39">  39</a>           else {mn=mn.cwiseMin(p.mapX());mx=mx.cwiseMax(p.mapX());}</span>
+<span class="line" id="L40"><a href="#L40">  40</a>           if(!p.mapN().allFinite()) ++normals;</span>
+<span class="line" id="L41"><a href="#L41">  41</a>         }</span>
+<span class="line" id="L42"><a href="#L42">  42</a>         std::cout&lt;&lt;&quot;DIAG gpu=&quot;&lt;&lt;gpu&lt;&lt;&quot; shell=&quot;&lt;&lt;shell&lt;&lt;&quot; n=&quot;&lt;&lt;n&lt;&lt;&quot; badpos=&quot;&lt;&lt;invalid&lt;&lt;&quot; badnormal=&quot;&lt;&lt;normals&lt;&lt;&quot; min=&quot;&lt;&lt;mn.transpose()&lt;&lt;&quot; max=&quot;&lt;&lt;mx.transpose()&lt;&lt;std::endl;</span>
+<span class="line" id="L43"><a href="#L43">  43</a>       }</span>
+<span class="line" id="L44"><a href="#L44">  44</a>       ym.m_settings.gpu_compute=true; ym.m_settings.shell_map=true;</span>
+<span class="line" id="L45"><a href="#L45">  45</a>     }</span>
+<span class="line" id="L46"><a href="#L46">  46</a>     return 0;</span>
+<span class="line" id="L47"><a href="#L47">  47</a>   }</span>
+<span class="line" id="L48"><a href="#L48">  48</a> };</span>
+<span class="line" id="L49"><a href="#L49">  49</a> int main(int argc,char** argv) { Diagnostics app({argc,argv}); return app.run(); }</span>
+</pre></html>

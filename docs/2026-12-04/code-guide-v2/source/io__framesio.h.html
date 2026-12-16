@@ -1,0 +1,48 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>io/framesio.h</h1><p>Frame 배열을 이진 형식으로 읽고 쓴다. 파일 재생용 데이터 입출력이다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #ifndef __FRAMESIO__H__</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #define __FRAMESIO__H__</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> #define MAX_OBS_COUNT 10000</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #define MAX_FRAMES 10000</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #define MAX_VERTICES_OR_FACES 10000000  // arbitrary 10mio, alt: std limit uint?</span>
+<span class="line" id="L7"><a href="#L7">   7</a> </span>
+<span class="line" id="L8"><a href="#L8">   8</a> #include &lt;bitsery/bitsery.h&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> #include &lt;bitsery/traits/vector.h&gt;</span>
+<span class="line" id="L10"><a href="#L10">  10</a> </span>
+<span class="line" id="L11"><a href="#L11">  11</a> #include &quot;../mesh/Frame.h&quot;</span>
+<span class="line" id="L12"><a href="#L12">  12</a> #include &quot;bitsery_eigen.h&quot;</span>
+<span class="line" id="L13"><a href="#L13">  13</a> </span>
+<span class="line" id="L14"><a href="#L14">  14</a> namespace bitsery {</span>
+<span class="line" id="L15"><a href="#L15">  15</a> template &lt;typename S&gt;</span>
+<span class="line" id="L16"><a href="#L16">  16</a> void serialize(S&amp; ser, Trafo&amp; o) {</span>
+<span class="line" id="L17"><a href="#L17">  17</a>   ser.template value&lt;sizeof(scalar)&gt;(o.scale);</span>
+<span class="line" id="L18"><a href="#L18">  18</a>   ser.ext(o.translation, ext::Eigen::Matrix{});</span>
+<span class="line" id="L19"><a href="#L19">  19</a>   ser.ext(o.axis_angle, ext::Eigen::Matrix{});</span>
+<span class="line" id="L20"><a href="#L20">  20</a> }</span>
+<span class="line" id="L21"><a href="#L21">  21</a> </span>
+<span class="line" id="L22"><a href="#L22">  22</a> template &lt;typename S&gt;</span>
+<span class="line" id="L23"><a href="#L23">  23</a> void serialize(S&amp; ser, Frame&amp; o) {</span>
+<span class="line" id="L24"><a href="#L24">  24</a>   ser.ext(o.cloth_V, ext::Eigen::Matrix{});</span>
+<span class="line" id="L25"><a href="#L25">  25</a>   ser.ext(o.cloth_F, ext::Eigen::Matrix{});</span>
+<span class="line" id="L26"><a href="#L26">  26</a>   ser.ext(o.cloth_U, ext::Eigen::Matrix{});</span>
+<span class="line" id="L27"><a href="#L27">  27</a>   ser.ext(o.cloth_Fms, ext::Eigen::Matrix{});</span>
+<span class="line" id="L28"><a href="#L28">  28</a> </span>
+<span class="line" id="L29"><a href="#L29">  29</a>   ser.container(o.obs_trafo, MAX_OBS_COUNT);</span>
+<span class="line" id="L30"><a href="#L30">  30</a>   ser.container(o.obs_V, MAX_OBS_COUNT, [](S&amp; s, MatrixGLf&amp; matrix) {</span>
+<span class="line" id="L31"><a href="#L31">  31</a>     s.ext(matrix, ext::Eigen::Matrix{});</span>
+<span class="line" id="L32"><a href="#L32">  32</a>   });</span>
+<span class="line" id="L33"><a href="#L33">  33</a>   ser.container(o.obs_F, MAX_OBS_COUNT, [](S&amp; s, MatrixGLi&amp; matrix) {</span>
+<span class="line" id="L34"><a href="#L34">  34</a>     s.ext(matrix, ext::Eigen::Matrix{});</span>
+<span class="line" id="L35"><a href="#L35">  35</a>   });</span>
+<span class="line" id="L36"><a href="#L36">  36</a> }</span>
+<span class="line" id="L37"><a href="#L37">  37</a> </span>
+<span class="line" id="L38"><a href="#L38">  38</a> template &lt;typename S&gt;</span>
+<span class="line" id="L39"><a href="#L39">  39</a> void serialize(S&amp; ser, std::vector&lt;Frame&gt;&amp; o) {</span>
+<span class="line" id="L40"><a href="#L40">  40</a>   ser.container(o, MAX_FRAMES, [](S&amp; s, Frame&amp; frame) { s.object(frame); });</span>
+<span class="line" id="L41"><a href="#L41">  41</a> }</span>
+<span class="line" id="L42"><a href="#L42">  42</a> }  // namespace bitsery</span>
+<span class="line" id="L43"><a href="#L43">  43</a> </span>
+<span class="line" id="L44"><a href="#L44">  44</a> bool deserialize_frames(const std::string&amp; filepath,</span>
+<span class="line" id="L45"><a href="#L45">  45</a>                         std::vector&lt;Frame&gt;&amp; frames);</span>
+<span class="line" id="L46"><a href="#L46">  46</a> </span>
+<span class="line" id="L47"><a href="#L47">  47</a> #endif  // __FRAMESIO__H__</span>
+</pre></html>

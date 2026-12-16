@@ -1,0 +1,115 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>utils/debug_logging.h</h1><p>진단 메시지·경고·오류 출력을 묶는다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #ifndef _DEBUG_LOGGING_H_</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #define _DEBUG_LOGGING_H_</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;assert.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;stdarg.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> </span>
+<span class="line" id="L7"><a href="#L7">   7</a> #include &lt;Eigen/Sparse&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a> #include &lt;deque&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> #include &lt;iostream&gt;</span>
+<span class="line" id="L10"><a href="#L10">  10</a> #include &lt;locale&gt;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> #include &lt;vector&gt;</span>
+<span class="line" id="L12"><a href="#L12">  12</a> </span>
+<span class="line" id="L13"><a href="#L13">  13</a> #include &quot;debug_macros.h&quot;</span>
+<span class="line" id="L14"><a href="#L14">  14</a> </span>
+<span class="line" id="L15"><a href="#L15">  15</a> #ifndef DEBUG_VERBOSE_LEVEL</span>
+<span class="line" id="L16"><a href="#L16">  16</a> // #ifdef NDEBUG // release mode</span>
+<span class="line" id="L17"><a href="#L17">  17</a> #define DEBUG_VERBOSE_LEVEL 3  // define from compiler</span>
+<span class="line" id="L18"><a href="#L18">  18</a> #endif</span>
+<span class="line" id="L19"><a href="#L19">  19</a> </span>
+<span class="line" id="L20"><a href="#L20">  20</a> namespace Debug {</span>
+<span class="line" id="L21"><a href="#L21">  21</a> </span>
+<span class="line" id="L22"><a href="#L22">  22</a> // convenience type extensions</span>
+<span class="line" id="L23"><a href="#L23">  23</a> // std::ostream&amp; operator&lt;&lt; (std::ostream&amp; stream, const Magnum::Vector3&amp; val);</span>
+<span class="line" id="L24"><a href="#L24">  24</a> // std::ostream&amp; operator&lt;&lt; (std::ostream&amp; stream, const Magnum::Vector2&amp; val);</span>
+<span class="line" id="L25"><a href="#L25">  25</a> </span>
+<span class="line" id="L26"><a href="#L26">  26</a> // printf wrapper</span>
+<span class="line" id="L27"><a href="#L27">  27</a> void logf(const char* format, ...);</span>
+<span class="line" id="L28"><a href="#L28">  28</a> void warningf(const char* format, ...);</span>
+<span class="line" id="L29"><a href="#L29">  29</a> void errorf(const char* format, ...);</span>
+<span class="line" id="L30"><a href="#L30">  30</a> </span>
+<span class="line" id="L31"><a href="#L31">  31</a> // space-separated outstream</span>
+<span class="line" id="L32"><a href="#L32">  32</a> template &lt;typename... Args&gt;</span>
+<span class="line" id="L33"><a href="#L33">  33</a> void log(Args&amp;&amp;... args) {</span>
+<span class="line" id="L34"><a href="#L34">  34</a> #if DEBUG_VERBOSE_LEVEL &gt;= 3</span>
+<span class="line" id="L35"><a href="#L35">  35</a>   std::cout &lt;&lt; &quot;Log: &quot;;</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   int dummy[] = {0, (std::cout &lt;&lt; std::forward&lt;Args&gt;(args) &lt;&lt; &quot; &quot;, 0)...};</span>
+<span class="line" id="L37"><a href="#L37">  37</a>   DECLARE_UNUSED(dummy)</span>
+<span class="line" id="L38"><a href="#L38">  38</a>   std::cout &lt;&lt; std::endl;</span>
+<span class="line" id="L39"><a href="#L39">  39</a> #endif</span>
+<span class="line" id="L40"><a href="#L40">  40</a> }</span>
+<span class="line" id="L41"><a href="#L41">  41</a> </span>
+<span class="line" id="L42"><a href="#L42">  42</a> template &lt;typename... Args&gt;</span>
+<span class="line" id="L43"><a href="#L43">  43</a> void warning(Args&amp;&amp;... args) {</span>
+<span class="line" id="L44"><a href="#L44">  44</a> #if DEBUG_VERBOSE_LEVEL &gt;= 2</span>
+<span class="line" id="L45"><a href="#L45">  45</a>   std::cout &lt;&lt; &quot;Warning: &quot;;</span>
+<span class="line" id="L46"><a href="#L46">  46</a>   int dummy[] = {0, (std::cout &lt;&lt; std::forward&lt;Args&gt;(args) &lt;&lt; &quot; &quot;, 0)...};</span>
+<span class="line" id="L47"><a href="#L47">  47</a>   DECLARE_UNUSED(dummy)</span>
+<span class="line" id="L48"><a href="#L48">  48</a>   std::cout &lt;&lt; std::endl;</span>
+<span class="line" id="L49"><a href="#L49">  49</a> #endif</span>
+<span class="line" id="L50"><a href="#L50">  50</a> }</span>
+<span class="line" id="L51"><a href="#L51">  51</a> </span>
+<span class="line" id="L52"><a href="#L52">  52</a> template &lt;typename... Args&gt;</span>
+<span class="line" id="L53"><a href="#L53">  53</a> void error(Args&amp;&amp;... args) {</span>
+<span class="line" id="L54"><a href="#L54">  54</a> #if DEBUG_VERBOSE_LEVEL &gt;= 1</span>
+<span class="line" id="L55"><a href="#L55">  55</a>   std::cerr &lt;&lt; &quot;Error: &quot;;</span>
+<span class="line" id="L56"><a href="#L56">  56</a>   int dummy[] = {0, (std::cerr &lt;&lt; std::forward&lt;Args&gt;(args) &lt;&lt; &quot; &quot;, 0)...};</span>
+<span class="line" id="L57"><a href="#L57">  57</a>   DECLARE_UNUSED(dummy)</span>
+<span class="line" id="L58"><a href="#L58">  58</a>   std::cerr &lt;&lt; std::endl;</span>
+<span class="line" id="L59"><a href="#L59">  59</a> #endif</span>
+<span class="line" id="L60"><a href="#L60">  60</a> }</span>
+<span class="line" id="L61"><a href="#L61">  61</a> </span>
+<span class="line" id="L62"><a href="#L62">  62</a> template &lt;typename T&gt;</span>
+<span class="line" id="L63"><a href="#L63">  63</a> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; stream, const std::vector&lt;T&gt;&amp; vec) {</span>
+<span class="line" id="L64"><a href="#L64">  64</a>   stream &lt;&lt; &quot;[&quot;;</span>
+<span class="line" id="L65"><a href="#L65">  65</a>   if (vec.size() &lt; 1)</span>
+<span class="line" id="L66"><a href="#L66">  66</a>     return stream &lt;&lt; &quot;]&quot;;</span>
+<span class="line" id="L67"><a href="#L67">  67</a>   for (int i = 0; i &lt; int(vec.size()) - 1; i++) {</span>
+<span class="line" id="L68"><a href="#L68">  68</a>     stream &lt;&lt; vec[i] &lt;&lt; &quot;, &quot;;</span>
+<span class="line" id="L69"><a href="#L69">  69</a>   }</span>
+<span class="line" id="L70"><a href="#L70">  70</a>   stream &lt;&lt; vec.back() &lt;&lt; &quot;]&quot;;</span>
+<span class="line" id="L71"><a href="#L71">  71</a>   return stream;</span>
+<span class="line" id="L72"><a href="#L72">  72</a> }</span>
+<span class="line" id="L73"><a href="#L73">  73</a> template &lt;typename T&gt;</span>
+<span class="line" id="L74"><a href="#L74">  74</a> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; stream, const std::deque&lt;T&gt;&amp; vec) {</span>
+<span class="line" id="L75"><a href="#L75">  75</a>   stream &lt;&lt; &quot;[&quot;;</span>
+<span class="line" id="L76"><a href="#L76">  76</a>   if (vec.size() &lt; 1)</span>
+<span class="line" id="L77"><a href="#L77">  77</a>     return stream &lt;&lt; &quot;]&quot;;</span>
+<span class="line" id="L78"><a href="#L78">  78</a>   for (int i = 0; i &lt; int(vec.size()) - 1; i++) {</span>
+<span class="line" id="L79"><a href="#L79">  79</a>     stream &lt;&lt; vec[i] &lt;&lt; &quot;, &quot;;</span>
+<span class="line" id="L80"><a href="#L80">  80</a>   }</span>
+<span class="line" id="L81"><a href="#L81">  81</a>   stream &lt;&lt; vec.back() &lt;&lt; &quot;]&quot;;</span>
+<span class="line" id="L82"><a href="#L82">  82</a>   return stream;</span>
+<span class="line" id="L83"><a href="#L83">  83</a> }</span>
+<span class="line" id="L84"><a href="#L84">  84</a> </span>
+<span class="line" id="L85"><a href="#L85">  85</a> template &lt;typename Scalar, typename StorageIndex&gt;</span>
+<span class="line" id="L86"><a href="#L86">  86</a> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; stream,</span>
+<span class="line" id="L87"><a href="#L87">  87</a>                          const Eigen::Triplet&lt;Scalar, StorageIndex&gt;&amp; triplet) {</span>
+<span class="line" id="L88"><a href="#L88">  88</a>   stream &lt;&lt; &quot;(&quot; &lt;&lt; triplet.row() &lt;&lt; &quot;, &quot; &lt;&lt; triplet.col() &lt;&lt; &quot;, &quot;</span>
+<span class="line" id="L89"><a href="#L89">  89</a>          &lt;&lt; triplet.value() &lt;&lt; &quot;)&quot;;</span>
+<span class="line" id="L90"><a href="#L90">  90</a>   return stream;</span>
+<span class="line" id="L91"><a href="#L91">  91</a> }</span>
+<span class="line" id="L92"><a href="#L92">  92</a> </span>
+<span class="line" id="L93"><a href="#L93">  93</a> template &lt;typename A, typename B&gt;</span>
+<span class="line" id="L94"><a href="#L94">  94</a> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; stream, const std::pair&lt;A, B&gt;&amp; pair) {</span>
+<span class="line" id="L95"><a href="#L95">  95</a>   stream &lt;&lt; &quot;(&quot; &lt;&lt; pair.first &lt;&lt; &quot;, &quot; &lt;&lt; pair.second &lt;&lt; &quot;)&quot;;</span>
+<span class="line" id="L96"><a href="#L96">  96</a>   return stream;</span>
+<span class="line" id="L97"><a href="#L97">  97</a> }</span>
+<span class="line" id="L98"><a href="#L98">  98</a> </span>
+<span class="line" id="L99"><a href="#L99">  99</a> bool msgassert(const std::string&amp; msg, bool cond);</span>
+<span class="line" id="L100"><a href="#L100"> 100</a> </span>
+<span class="line" id="L101"><a href="#L101"> 101</a> template &lt;typename T&gt;</span>
+<span class="line" id="L102"><a href="#L102"> 102</a> std::string format_locale(T value, const std::string&amp; locale = &quot;en_US.UTF-8&quot;) {</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>   std::stringstream ss;</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>   try {</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>     ss.imbue(std::locale(locale));  // use locale for comma separated parts</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>   } catch (const std::runtime_error&amp; e) {</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>   }</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>   ss &lt;&lt; value;</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>   return ss.str();</span>
+<span class="line" id="L110"><a href="#L110"> 110</a> }</span>
+<span class="line" id="L111"><a href="#L111"> 111</a> </span>
+<span class="line" id="L112"><a href="#L112"> 112</a> }  // namespace Debug</span>
+<span class="line" id="L113"><a href="#L113"> 113</a> </span>
+<span class="line" id="L114"><a href="#L114"> 114</a> #endif /* end of include guard: _DEBUG_LOGGING_H_ */</span>
+</pre></html>

@@ -1,0 +1,41 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>yarns/shaders/ShellMapShader.h</h1><p>변형된 실을 베이스 메시의 월드 좌표로 옮기는 Compute Shader 래퍼다. 실 좌표·무게중심 좌표·메시 변형 행렬을 입력으로 받는다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #ifndef __SHELLMAPSHADER__H__</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #define __SHELLMAPSHADER__H__</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;Magnum/GL/AbstractShaderProgram.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;Magnum/GL/Buffer.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> </span>
+<span class="line" id="L7"><a href="#L7">   7</a> // compute shader for embedded mapping from (deformed) material-space</span>
+<span class="line" id="L8"><a href="#L8">   8</a> // to world-space triangles.</span>
+<span class="line" id="L9"><a href="#L9">   9</a> class ShellMapShader : public Magnum::GL::AbstractShaderProgram {</span>
+<span class="line" id="L10"><a href="#L10">  10</a>  public:</span>
+<span class="line" id="L11"><a href="#L11">  11</a>   enum {</span>
+<span class="line" id="L12"><a href="#L12">  12</a>     VertexBuffer    = 0,</span>
+<span class="line" id="L13"><a href="#L13">  13</a>     BaryBuffer      = 1,</span>
+<span class="line" id="L14"><a href="#L14">  14</a>     NormalBuffer    = 2,</span>
+<span class="line" id="L15"><a href="#L15">  15</a>     MeshXBuffer     = 3,</span>
+<span class="line" id="L16"><a href="#L16">  16</a>     MeshFBuffer     = 4,</span>
+<span class="line" id="L17"><a href="#L17">  17</a>     MeshFmsBuffer   = 5,</span>
+<span class="line" id="L18"><a href="#L18">  18</a>     MeshDiUBuffer   = 6,</span>
+<span class="line" id="L19"><a href="#L19">  19</a>     MeshdefFBuffer  = 7,</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     MeshdefFvBuffer = 8,</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     MeshUBuffer     = 9</span>
+<span class="line" id="L22"><a href="#L22">  22</a>   };</span>
+<span class="line" id="L23"><a href="#L23">  23</a> </span>
+<span class="line" id="L24"><a href="#L24">  24</a>   explicit ShellMapShader(Magnum::NoCreateT)</span>
+<span class="line" id="L25"><a href="#L25">  25</a>       : Magnum::GL::AbstractShaderProgram{Magnum::NoCreate} {};</span>
+<span class="line" id="L26"><a href="#L26">  26</a> </span>
+<span class="line" id="L27"><a href="#L27">  27</a>   explicit ShellMapShader();</span>
+<span class="line" id="L28"><a href="#L28">  28</a> </span>
+<span class="line" id="L29"><a href="#L29">  29</a>   // map (deformed) material-space yarns to world-space based on mesh</span>
+<span class="line" id="L30"><a href="#L30">  30</a>   void compute(size_t N, Magnum::GL::Buffer &amp;Xws, Magnum::GL::Buffer &amp;B0,</span>
+<span class="line" id="L31"><a href="#L31">  31</a>                Magnum::GL::Buffer &amp;DinvU, Magnum::GL::Buffer &amp;NNv,</span>
+<span class="line" id="L32"><a href="#L32">  32</a>                Magnum::GL::Buffer &amp;mX, Magnum::GL::Buffer &amp;mF,</span>
+<span class="line" id="L33"><a href="#L33">  33</a>                Magnum::GL::Buffer &amp;mFms, Magnum::GL::Buffer &amp;mdefF,</span>
+<span class="line" id="L34"><a href="#L34">  34</a>                Magnum::GL::Buffer &amp;mdefFv, Magnum::GL::Buffer &amp;U, float phong);</span>
+<span class="line" id="L35"><a href="#L35">  35</a> </span>
+<span class="line" id="L36"><a href="#L36">  36</a>  private:</span>
+<span class="line" id="L37"><a href="#L37">  37</a>   Magnum::Int _numVertsUniform, _phongUniform;</span>
+<span class="line" id="L38"><a href="#L38">  38</a> };</span>
+<span class="line" id="L39"><a href="#L39">  39</a> </span>
+<span class="line" id="L40"><a href="#L40">  40</a> #endif  // __SHELLMAPSHADER__H__</span>
+</pre></html>

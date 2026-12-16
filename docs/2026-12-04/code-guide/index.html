@@ -1,0 +1,529 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>16-1 C++ 코드 읽기와 GPU 실험</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><p style="border:2px solid #555;padding:16px"><b>이 페이지는 이전 코드의 해설 스냅샷입니다.</b> Claude의 대안과 실제 GPU 연결까지 반영한 <a href="../code-guide-v2/index.html">최종 코드 해설</a>을 읽어 주세요.</p><h1>16-1 C++ 코드 읽기와 GPU 실험</h1><p>2026-12-04 · 실제 소스 기반 · 쉬운 설명 → 실제 코드 → 확인 질문</p><p class="note">처음 읽을 때는 1~3절부터. 충돌 코드만 보고 싶으면 7절, GPU 측정은 10절로 이동하세요.</p><nav><div><a href="#scope">0. 이 자료를 읽는 방법</a></div><div><a href="#big">1. 먼저 이해할 그림: 천을 움직이고, 실 모양을 입힌다</a></div><div><a href="#syntax">2. 이 코드에서 쓰는 C++ 문법</a></div><div><a href="#data">3. 데이터와 수학을 먼저 구분한다</a></div><div><a href="#entry">4. UI 선택부터 한 프레임 시작까지</a></div><div><a href="#schedule">5. 원본·16번·16-1이 갈라지는 지점</a></div><div><a href="#physics">6. 원래 물리 계산: 위치·형태·속도</a></div><div><a href="#contact">7. SweptFaceContact.h 전체 읽기</a></div><div><a href="#gpu-existing">8. 이미 GPU에서 계산하는 부분</a></div><div><a href="#snag">9. 걸림을 이 코드로 설명하기</a></div><div><a href="#gpu">10. GPU 전환 가능성: 실제 측정 결과</a></div><div><a href="#quiz">11. 코드를 이해했는지 확인하는 질문</a></div><div><a href="#inventory">12. 프로젝트 C++ 전체 원문 탐색</a></div></nav><section id="scope"><h2>0. 이 자료를 읽는 방법</h2><p>목표는 코드를 외우는 것이 아니라, 입력이 어디서 들어와 어떤 순서로 위치와 속도를 바꾸는지 설명할 수 있게 되는 것이다. 먼저 1~3절로 용어와 문법을 잡고, 4~8절의 실제 코드를 읽는다. 9절은 걸림 원인, 10절은 GPU 전환이다.</p><p>해설 범위: 16-1의 전체 충돌 클래스와 호출 경로, 여기에 연결되는 물리 계산·C++ 문법·GPU 경계. 프로젝트 자체 C++ 74개 파일(10,835줄)은 마지막에 원문 탐색기로 제공한다. UI·렌더링·파일 입출력 전체를 줄마다 해설했다는 뜻은 아니다. 외부 라이브러리는 실제 경로에 필요한 7개 파일을 추가했다.</p><p>줄 번호는 현재 소스에서 직접 추출했다. 이 자료의 원문은 스냅샷이므로 앞으로 코드가 바뀌면 build_code_guide.py로 다시 생성해야 한다. 생산 코드에는 해설이나 GPU 실험을 끼워 넣지 않았다.</p></section><section id="big"><h2>1. 먼저 이해할 그림: 천을 움직이고, 실 모양을 입힌다</h2><p>실처럼 보이는 가닥 하나하나가 모두 발과 충돌하는 구조가 아니다. 먼저 삼각형으로 된 천의 베이스 메시를 물리 계산으로 움직인다. 그 위에 촘촘한 실 모양을 배치·변형해 화면에 그린다. 베이스 메시의 한 점이 걸리면 그 위의 실 모양도 따라 늘어난다.</p><table><tr><th>단계</th><th>쉽게 말하면</th><th>대표 코드</th></tr><tr><td>사용자 입력</td><td>16-1, 시작 프레임, 힘을 정하고 새 실험 시작</td><td><a href="source/MainApplication.cpp.html#L1597">MainApplication.cpp:1597</a></td></tr><tr><td>베이스 메시 물리</td><td>천 정점의 위치·속도를 계산</td><td><a href="source/mesh__PBDSimulation.cpp.html#L554">mesh/PBDSimulation.cpp:554</a></td></tr><tr><td>추가 면 충돌</td><td>천 삼각형이 발을 통과하지 않도록 이동을 보정</td><td><a href="source/mesh__SweptFaceContact.h.html#L134">mesh/SweptFaceContact.h:134</a></td></tr><tr><td>실 형태 계산</td><td>베이스 메시 변형에 맞춰 실 좌표를 만듦</td><td><a href="source/yarns__YarnMapper.cpp.html#L145">yarns/YarnMapper.cpp:145</a></td></tr><tr><td>화면 표시</td><td>GPU가 삼각형과 실을 그림</td><td><a href="source/render__YarnDrawable.h.html#L1">render/YarnDrawable.h:1</a></td></tr></table><pre>설정 적용 → 초기 상태 생성
+반복: 힘 → 위치 예측 → [천 형태 보정 + 필요한 때 면 충돌 보정] ×25
+      → 속도 재계산 → 기존 SDF 접촉·속도 보정
+      → 베이스 메시 동기화 → 실 변형·매핑 → 렌더링</pre><p>16-1은 위 흐름 전체를 교체하지 않는다. 원래 물리 계산 도중에 면 충돌 함수를 5회 끼워 넣는다. 기존 SDF 처리도 남아 있다.</p></section><section id="syntax"><h2>2. 이 코드에서 쓰는 C++ 문법</h2><table><tr><th>문법</th><th>읽는 방법</th><th>이 프로젝트에서 중요한 이유</th></tr><tr><td><code>float / Real / int / bool</code></td><td>실수 / 프로젝트가 정의한 실수형 / 정수 / 참·거짓</td><td>좌표·시간·거리에는 단위가 따로 저장되지 않는다. 0.0002m = 0.2mm.</td></tr><tr><td><code>Vector3r</code></td><td>x,y,z를 가진 3차원 벡터</td><td>점의 위치, 이동량, 방향에 같은 자료형을 써도 의미는 다르다.</td></tr><tr><td><code>auto x = ...</code></td><td>오른쪽에서 자료형을 추론하고 값을 받음</td><td>객체 종류에 따라 복사가 생길 수 있다.</td></tr><tr><td><code>auto&amp; x = pd.getPosition(i)</code></td><td>실제 위치 저장소에 별명을 붙임</td><td>x를 바꾸면 입자 위치가 바뀐다. 이번 걸림 코드의 핵심.</td></tr><tr><td><code>const auto&amp;</code></td><td>복사하지 않고 읽기만 하는 참조</td><td>발 삼각형을 읽을 때 쓰며, 이 참조로 수정하지 못한다.</td></tr><tr><td><code>T* / p-&gt;f()</code></td><td>객체 주소 / 그 주소의 함수 호출</td><td><code>ts-&gt;step()</code>은 물리 컨트롤러의 함수를 실행한다.</td></tr><tr><td><code>std::vector&lt;T&gt;</code></td><td>길이가 늘어날 수 있는 배열</td><td>정점·삼각형·후보 목록을 보관한다. 인덱스는 0부터.</td></tr><tr><td><code>std::array&lt;V,3&gt;</code></td><td>항상 세 벡터인 배열</td><td>삼각형의 세 꼭짓점.</td></tr><tr><td><code>class / struct / public / private</code></td><td>데이터와 함수를 묶고 접근 범위를 정함</td><td>SweptFaceContact가 발·천·이전 위치·검색 트리를 기억한다.</td></tr><tr><td><code>using Tri = ...</code></td><td>자료형에 짧은 이름을 붙임</td><td>다른 데이터를 만드는 코드가 아니라 이름을 정하는 코드.</td></tr><tr><td><code>std::unique_ptr / make_unique</code></td><td>객체 수명을 한 소유자가 관리</td><td>faceContact를 처음 필요할 때 만들고 이후 재사용한다.</td></tr><tr><td><code>[&amp;](unsigned iteration){...}</code></td><td>주변 변수를 참조하는 작은 함수(람다)</td><td>물리 반복 도중 호출할 충돌 처리를 전달한다.</td></tr><tr><td><code>for(auto&amp; f:cloth)</code></td><td>천의 각 면을 하나씩 참조</td><td>f 안의 후보 캐시를 실제로 바꾼다.</td></tr><tr><td><code>continue / return</code></td><td>현재 반복 건너뛰기 / 함수 종료</td><td>검사를 통과한 후보를 빠르게 제외한다.</td></tr><tr><td><code>static / constexpr</code></td><td>객체별 상태 없이 호출 가능 / 컴파일 때 정해지는 상수</td><td>needsContact는 입력으로 계산하고 skin은 고정 여유 거리.</td></tr><tr><td><code>condition ? A : B</code></td><td>조건이 맞으면 A, 아니면 B</td><td>시작 프레임 전에는 mode=0.</td></tr><tr><td><code>++n / n % 5</code></td><td>먼저 1 증가 / 5로 나눈 나머지</td><td>프레임 카운트와 5회마다 실행하는 조건.</td></tr><tr><td><code>static_cast&lt;T&gt;</code></td><td>명시적으로 자료형을 변환</td><td>컨트롤러의 실제 형식을 알고 확장 함수를 부른다.</td></tr><tr><td><code>#include / #pragma once</code></td><td>다른 선언을 불러옴 / 헤더 중복 포함 방지</td><td>프로그램 실행 순서와는 다른 컴파일 단계.</td></tr><tr><td><code>#pragma omp parallel</code></td><td>CPU 스레드 병렬 실행 지시</td><td>GPU 실행이 아니다.</td></tr><tr><td><code>std::min / std::clamp</code></td><td>작은 값 선택 / 일정 범위로 잘라냄</td><td>여러 면 중 가장 작은 이동 비율이 정점에 적용된다.</td></tr></table><p>주의: 코드 주석도 틀릴 수 있다. applyForce의 <code>note setting, not adding</code> 주석과 달리 실제 연산자는 <code>+=</code>이므로 속도에 더한다. 설명은 실행되는 문장을 기준으로 한다.</p></section><section id="data"><h2>3. 데이터와 수학을 먼저 구분한다</h2><table><tr><th>이름</th><th>의미</th><th>혼동하지 말 것</th></tr><tr><td><code>pd.getPosition(i)</code></td><td>현재 보정 중인 정점 위치</td><td>최종 확정 위치가 아닐 수도 있다.</td></tr><tr><td><code>pd.getOldPosition(i)</code></td><td>PBD가 프레임 적분 전에 저장한 위치</td><td>속도를 다시 계산할 때 쓰는 기준.</td></tr><tr><td><code>SweptFaceContact::old[i]</code></td><td>마지막 면 충돌 처리에서 저장한 위치</td><td>위의 PBD oldPosition과 서로 다른 배열이다.</td></tr><tr><td><code>a / b / o.p</code></td><td>이전 천 삼각형 / 이동하려는 천 삼각형 / 발 삼각형</td><td>old 삼각형과 새 삼각형을 함께 검사한다.</td></tr><tr><td><code>n / level</code></td><td>평면의 단위 법선 / 평면 위치</td><td>n·x=level인 무한 평면. 발 삼각형 그 자체가 아니다.</td></tr><tr><td><code>skin</code></td><td>삼각형 보정용 여유 거리 0.2mm</td><td>기존 SDF 접촉 허용거리 5mm와 다르다.</td></tr><tr><td><code>fraction[i]</code></td><td>이번 이동을 허용할 비율 0~1</td><td>속도·힘·질량이 아니다.</td></tr><tr><td><code>getInvMass(i)</code></td><td>1/질량. 0이면 고정 정점 취급</td><td>값이 양수여도 충돌 로직 때문에 움직임이 취소될 수 있다.</td></tr></table><p><code>dot(n,x)</code>는 점 x가 방향 n에서 얼마나 떨어져 있는지 나타내는 투영값이다. <code>cross(e1,e2)</code>는 두 변에 수직인 방향을 만든다. <code>norm()</code>은 벡터 길이, <code>normalized()</code>는 길이 1인 방향이다. 평면 방향 거리 <code>dot(n,x)-level</code>과 SDF는 다른 계산이다.</p><p><code>x_new=old+fraction*(proposed-old)</code>에서 fraction=1이면 원하는 곳까지, 0.5면 절반, 0이면 이전 위치에 남는다. 벡터 전체에 곱하므로 표면을 따라 옆으로 가는 성분도 줄어든다.</p></section><section id="entry"><h2>4. UI 선택부터 한 프레임 시작까지</h2><h3>4-1. 선택과 적용은 다르다</h3><p>Combo는 임시 선택값 draft만 바꾼다. 적용 버튼을 눌러야 실제 설정으로 복사하고 reset_simulation을 호출한다. 시작 프레임 기본값은 1이지만 실행 인자로 343을 넘겼다면 그 값이 유지된다. 16-1 선택 자체가 시작 프레임을 1로 바꾸지는 않는다.</p><p><a href="source/MainApplication.h.html#L85">MainApplication.h:85</a></p><pre><span><a href="source/MainApplication.h.html#L85">85</a>  int _sequenceStart = 1, _draftSequenceStart = 1;</span>
+<span><a href="source/MainApplication.h.html#L86">86</a>  int _physicsSequence = 0, _draftSequenceIndex = 0;</span>
+</pre><p><a href="source/MainApplication.cpp.html#L1595">MainApplication.cpp:1595</a></p><pre><span><a href="source/MainApplication.cpp.html#L1595">1595</a>  ImGui::Text(u8&quot;현재 물리 시퀀스  %s&quot;, sequences[_physicsSequence]);</span>
+<span><a href="source/MainApplication.cpp.html#L1596">1596</a>  ImGui::SetNextItemWidth(365);</span>
+<span><a href="source/MainApplication.cpp.html#L1597">1597</a>  ImGui::Combo(u8&quot;물리 시퀀스&quot;, &amp;_draftSequenceIndex, sequences, IM_ARRAYSIZE(sequences));</span>
+<span><a href="source/MainApplication.cpp.html#L1598">1598</a>  ImGui::InputInt(u8&quot;시퀀스 시작 프레임&quot;, &amp;_draftSequenceStart);</span>
+<span><a href="source/MainApplication.cpp.html#L1599">1599</a>  _draftSequenceStart = std::max(1, _draftSequenceStart);</span>
+<span><a href="source/MainApplication.cpp.html#L1600">1600</a>  ImGui::SliderFloat(u8&quot;힘 배율 (Force)&quot;,&amp;_draftForce,0.0f,5.0f,&quot;%.3f&quot;);</span>
+<span><a href="source/MainApplication.cpp.html#L1601">1601</a>  ImGui::SliderFloat(u8&quot;시간 간격 (dt, 초)&quot;,&amp;_draftDt,0.0001f,0.005f,&quot;%.6f&quot;);</span>
+<span><a href="source/MainApplication.cpp.html#L1602">1602</a>  ImGui::SliderFloat(u8&quot;마찰 (Friction)&quot;,&amp;_draftFriction,0.0f,1.0f,&quot;%.3f&quot;);</span>
+<span><a href="source/MainApplication.cpp.html#L1603">1603</a>  ImGui::SliderInt(u8&quot;반복 횟수 (Iterations)&quot;,&amp;_draftIterations,1,100);</span>
+<span><a href="source/MainApplication.cpp.html#L1604">1604</a>  if(ImGui::Button(u8&quot;설정 적용 + 초기화 (새 실험)&quot;)) {</span>
+<span><a href="source/MainApplication.cpp.html#L1605">1605</a>    if(!std::isfinite(_draftForce) || !std::isfinite(_draftDt) ||</span>
+<span><a href="source/MainApplication.cpp.html#L1606">1606</a>       !std::isfinite(_draftFriction) || _draftDt &lt;= 0 || _draftFriction &lt; 0 ||</span>
+<span><a href="source/MainApplication.cpp.html#L1607">1607</a>       _draftIterations &lt; 1 || _draftIterations &gt; 1000) {</span>
+<span><a href="source/MainApplication.cpp.html#L1608">1608</a>      _configStatus=u8&quot;입력 오류: 시간 간격 &gt; 0, 마찰 &gt;= 0, 반복 횟수 1~1000&quot;;</span>
+<span><a href="source/MainApplication.cpp.html#L1609">1609</a>    } else {</span>
+<span><a href="source/MainApplication.cpp.html#L1610">1610</a>      _debugForce=_draftForce; _debugDt=_draftDt;</span>
+<span><a href="source/MainApplication.cpp.html#L1611">1611</a>      _debugFriction=_draftFriction; _debugIterations=_draftIterations;</span>
+<span><a href="source/MainApplication.cpp.html#L1612">1612</a>      _sequenceStart = _draftSequenceStart;</span>
+<span><a href="source/MainApplication.cpp.html#L1613">1613</a>      _physicsSequence = _draftSequenceIndex;</span>
+<span><a href="source/MainApplication.cpp.html#L1614">1614</a>      reset_simulation(); _configStatus=u8&quot;적용 완료. 새 실험의 0프레임에서 정지했습니다.&quot;;</span>
+<span><a href="source/MainApplication.cpp.html#L1615">1615</a>    }</span>
+<span><a href="source/MainApplication.cpp.html#L1616">1616</a>  }</span>
+</pre><h3>4-2. 초기화와 실행</h3><p>reset_simulation은 기존 YarnMapper 목록을 비우고 새 객체를 만든다. 새 PBD 객체의 completedFrames는 0이다. drawEvent에서는 힘을 한 번 적용한 뒤 ym->step()으로 진행한다. YarnMapper의 첫 초기화 단계와 실제 물리 update는 구분된다.</p><p><a href="source/MainApplication.cpp.html#L148">MainApplication.cpp:148</a></p><pre><span><a href="source/MainApplication.cpp.html#L148">148</a>}</span>
+<span><a href="source/MainApplication.cpp.html#L149">149</a></span>
+<span><a href="source/MainApplication.cpp.html#L150">150</a>void MainApplication::reset_simulation() {</span>
+<span><a href="source/MainApplication.cpp.html#L151">151</a>  _yarnMappers.clear();</span>
+<span><a href="source/MainApplication.cpp.html#L152">152</a>  _yarnDrawable.clear();</span>
+<span><a href="source/MainApplication.cpp.html#L153">153</a>  _meshdrawables.clear();</span>
+<span><a href="source/MainApplication.cpp.html#L154">154</a>  _obsmeshdrawables.clear();</span>
+<span><a href="source/MainApplication.cpp.html#L155">155</a>  for (auto &amp;settings : _yarnMapperSettings) {</span>
+<span><a href="source/MainApplication.cpp.html#L156">156</a>    if (_debugMode) {</span>
+<span><a href="source/MainApplication.cpp.html#L157">157</a>      settings.pbd_settings.timestep = _debugDt;</span>
+<span><a href="source/MainApplication.cpp.html#L158">158</a>      settings.pbd_settings.friction = _debugFriction;</span>
+<span><a href="source/MainApplication.cpp.html#L159">159</a>      settings.pbd_settings.iterations = _debugIterations;</span>
+<span><a href="source/MainApplication.cpp.html#L160">160</a>      settings.pbd_settings.physicsSequence = _physicsSequence;</span>
+<span><a href="source/MainApplication.cpp.html#L161">161</a>      settings.pbd_settings.sequenceStart = _sequenceStart;</span>
+<span><a href="source/MainApplication.cpp.html#L162">162</a>      settings.repeat_frame = false;</span>
+<span><a href="source/MainApplication.cpp.html#L163">163</a>    }</span>
+<span><a href="source/MainApplication.cpp.html#L164">164</a>    // generate, copy settings, initialize yarnmapper</span>
+<span><a href="source/MainApplication.cpp.html#L165">165</a>    _yarnMappers.emplace_back(std::make_shared&lt;YarnMapper&gt;());</span>
+<span><a href="source/MainApplication.cpp.html#L166">166</a>    auto ym        = _yarnMappers.back();</span>
+<span><a href="source/MainApplication.cpp.html#L167">167</a>    ym-&gt;m_settings = settings;</span>
+<span><a href="source/MainApplication.cpp.html#L168">168</a>    ym-&gt;initialize();</span>
+<span><a href="source/MainApplication.cpp.html#L169">169</a></span>
+</pre><p><a href="source/MainApplication.cpp.html#L433">MainApplication.cpp:433</a></p><pre><span><a href="source/MainApplication.cpp.html#L433">433</a>  if (!_paused || _single_step) {  // SIM</span>
+<span><a href="source/MainApplication.cpp.html#L434">434</a></span>
+<span><a href="source/MainApplication.cpp.html#L435">435</a>    for (size_t i = 0; i &lt; _yarnMappers.size(); ++i) {</span>
+<span><a href="source/MainApplication.cpp.html#L436">436</a>      auto ym = _yarnMappers[i];</span>
+<span><a href="source/MainApplication.cpp.html#L437">437</a>      if (!ym-&gt;isInitialized())</span>
+<span><a href="source/MainApplication.cpp.html#L438">438</a>        continue;</span>
+<span><a href="source/MainApplication.cpp.html#L439">439</a></span>
+<span><a href="source/MainApplication.cpp.html#L440">440</a>      // force update some settings</span>
+<span><a href="source/MainApplication.cpp.html#L441">441</a>      ym-&gt;m_settings = _yarnMapperSettings[i];</span>
+<span><a href="source/MainApplication.cpp.html#L442">442</a></span>
+<span><a href="source/MainApplication.cpp.html#L443">443</a>      // Apply once per simulation step, independent of rendering/UI cadence.</span>
+<span><a href="source/MainApplication.cpp.html#L444">444</a>      if (_debugMode &amp;&amp; !ym-&gt;m_settings.repeat_frame)</span>
+<span><a href="source/MainApplication.cpp.html#L445">445</a>        ym-&gt;applyForce(_debugForce * 3, _debugForce * 0.5f, 0);</span>
+<span><a href="source/MainApplication.cpp.html#L446">446</a>      // actual update</span>
+<span><a href="source/MainApplication.cpp.html#L447">447</a>      ym-&gt;step();</span>
+<span><a href="source/MainApplication.cpp.html#L448">448</a></span>
+</pre><h3>4-3. 힘은 속도에 먼저 더한다</h3><p>선택 정점 수로 힘을 나누고, 역질량과 시간 간격을 곱해 각 정점의 속도에 더한다. 힘 3이라는 UI 숫자는 drawEvent에서 (9,1.5,0) 벡터로 전달된다. 무작정 모든 정점에 같은 위치 이동을 주는 코드가 아니다.</p><p><a href="source/mesh__PBDSimulation.cpp.html#L612">mesh/PBDSimulation.cpp:612</a></p><pre><span><a href="source/mesh__PBDSimulation.cpp.html#L612">612</a>void PBDSimulation::applyForce(float fx, float fy, float fz) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L613">613</a>  Vector3s force;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L614">614</a>  force &lt;&lt; fx, fy, fz;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L615">615</a>  auto* tm     = PBD::TimeManager::getCurrent();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L616">616</a>  const Real h = tm-&gt;getTimeStepSize();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L617">617</a>  auto&amp; pd     = m_model-&gt;getParticles();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L618">618</a>  // float factor = 1.0f/pd.size();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L619">619</a>  // for (unsigned int j = 0; j &lt; pd.size(); j++)</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L620">620</a>  // {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L621">621</a>  //   const Real mass = pd.getMass(j);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L622">622</a>  //   if (mass != 0.0f)</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L623">623</a>  //   {  pd.getVelocity(j) += factor*pd.getInvMass(j)*h*force;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L624">624</a>  // // Debug::log(&quot;applying force: &quot;,(pd.getInvMass(j)*force*h).transpose());</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L625">625</a>  //   }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L626">626</a>  // }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L627">627</a></span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L628">628</a>  float factor = 1.0f / m_selected.size();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L629">629</a>  for (auto i : m_selected) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L630">630</a>    pd.getVelocity(i) +=</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L631">631</a>        factor * pd.getInvMass(i) * h * force;  // note setting, not adding</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L632">632</a>    // pd.getPosition(i) += Vector3s(0.0,0.01,0.0);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L633">633</a>  }</span>
+</pre></section><section id="schedule"><h2>5. 원본·16번·16-1이 갈라지는 지점</h2><p>update가 호출될 때 completedFrames를 먼저 1 증가시킨다. 시작 프레임 전이면 mode=0으로 원래 ts->step을 호출한다. 16/17이면 첫 진입에서 faceContact를 만들고 발·천의 삼각형을 등록한다. 이 구현은 첫 번째 발 장애물을 복사해 쓰므로 움직이는 발·여러 장애물 전체 처리로 일반화하지 않는다.</p><p><a href="source/mesh__PBDSimulation.cpp.html#L554">mesh/PBDSimulation.cpp:554</a></p><pre><span><a href="source/mesh__PBDSimulation.cpp.html#L554">554</a>void PBDSimulation::update() {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L555">555</a>  m_indicesDirty = false;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L556">556</a></span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L557">557</a>  auto ts = PBD::Simulation::getCurrent()-&gt;getTimeStep();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L558">558</a></span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L559">559</a>  PBD::Simulation::getCurrent()-&gt;getTimeStep()-&gt;setValue(</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L560">560</a>      PBD::TimeStepController::MAX_ITERATIONS,</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L561">561</a>      static_cast&lt;unsigned int&gt;(m_settings.iterations));</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L562">562</a>  const int mode = ++completedFrames &gt;= m_settings.sequenceStart ? m_settings.physicsSequence : 0;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L563">563</a>  const unsigned total = m_settings.iterations;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L564">564</a>  for (unsigned i = 0; i &lt; m_settings.substeps; ++i) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L565">565</a>    if (mode == 4) applySequenceContact(4);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L566">566</a>    if (mode == 5 || mode == 6) applySequenceContact(5);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L567">567</a>    if (mode == 14) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L568">568</a>      stepManualSockControl(*m_model, m_cd2, m_settings);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L569">569</a>    } else if (isFaceContactSequence(mode) &amp;&amp; !m_obstacles.empty()) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L570">570</a>      auto&amp; pd = m_model-&gt;getParticles();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L571">571</a>      if (!faceContact) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L572">572</a>        faceContact = std::make_unique&lt;SweptFaceContact&gt;();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L573">573</a>        auto&amp; obstacle = m_obstacles.front().mesh;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L574">574</a>        for (const auto&amp; f : obstacle.F.cpu()) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L575">575</a>          const auto ids = f.map();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L576">576</a>          faceContact-&gt;addObstacle(obstacle.X.cpu()[ids[0]].map(), obstacle.X.cpu()[ids[1]].map(), obstacle.X.cpu()[ids[2]].map());</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L577">577</a>        }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L578">578</a>        for (const auto&amp; f : m_mesh.F.cpu()) faceContact-&gt;addCloth(f.map().cast&lt;int&gt;());</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L579">579</a>        faceContact-&gt;initialize(pd);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L580">580</a>      }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L581">581</a>      static_cast&lt;PBD::TimeStepController*&gt;(ts)-&gt;stepWithProjectionHook(*m_model, [&amp;](unsigned iteration) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L582">582</a>        if (shouldRunFaceContact(mode, iteration)) faceContact-&gt;limitMotion(pd);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L583">583</a>      });</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L584">584</a>    } else if (mode &gt;= 7 &amp;&amp; mode &lt;= 12) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L585">585</a>      static_cast&lt;PBD::TimeStepController*&gt;(ts)-&gt;stepWithProjectionHook(*m_model, [&amp;](unsigned iteration) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L586">586</a>        const bool predicted = iteration == 0 &amp;&amp; (mode == 7 || mode == 8);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L587">587</a>        const bool finished = iteration == total &amp;&amp; (mode == 9 || mode == 10 || mode == 12);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L588">588</a>        const bool periodic = iteration &gt; 0 &amp;&amp; ((mode == 10 &amp;&amp; iteration % 5 == 0) || mode == 11);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L589">589</a>        const bool midpoint = mode == 12 &amp;&amp; iteration == (total+1)/2;</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L590">590</a>        if (predicted || finished || periodic || midpoint) applySequenceContact(1);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L591">591</a>      });</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L592">592</a>    } else {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L593">593</a>      ts-&gt;step(*m_model);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L594">594</a>    }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L595">595</a>    if (mode == 1 || mode == 2 || mode == 3 || mode == 15) applySequenceContact(mode);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L596">596</a>    if (mode == 6 || mode == 8) applySequenceContact(1);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L597">597</a>    if (mode == 13) applySequenceContact(4);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L598">598</a>  }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L599">599</a></span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L600">600</a>  if (isFaceContactSequence(mode) &amp;&amp; faceContact &amp;&amp; std::getenv(&quot;MADYPG_FACE_TRACE&quot;))</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L601">601</a>    faceContact-&gt;report(m_model-&gt;getParticles(), completedFrames);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L602">602</a></span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L603">603</a>  // sync mesh update</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L604">604</a>  auto&amp; particles = m_model-&gt;getParticles();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L605">605</a>  auto&amp; X         = m_mesh.X.cpu();</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L606">606</a>  for (int i = 0; i &lt; particles.size(); i++) {</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L607">607</a>    auto&amp; p = particles.getPosition(i);</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L608">608</a>    X[i].map() &lt;&lt; p[0], p[1], p[2];</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L609">609</a>  }</span>
+<span><a href="source/mesh__PBDSimulation.cpp.html#L610">610</a>}</span>
+</pre><p>내부 mode 17이 화면의 16-1이다. 원본 컨트롤러는 위치 예측 뒤 hook(0), 각 제약 반복 뒤 hook(1)~hook(25)를 호출한다. 16번은 26번 모두, 16-1은 5·10·15·20·25에서만 호출한다. 5프레임마다라는 뜻이 아니다. 반복 횟수를 5의 배수가 아닌 값으로 바꾸면 마지막 반복에서 검사를 안 할 수 있으므로 이번 비교의 반복 수 25를 유지해야 한다.</p><p><a href="source/mesh__FaceContactSchedule.h.html#L1">mesh/FaceContactSchedule.h:1</a></p><pre><span><a href="source/mesh__FaceContactSchedule.h.html#L1">1</a>#pragma once</span>
+<span><a href="source/mesh__FaceContactSchedule.h.html#L2">2</a>// Internal mode 17 is the user-visible variation 16-1.</span>
+<span><a href="source/mesh__FaceContactSchedule.h.html#L3">3</a>inline bool isFaceContactSequence(int mode) { return mode == 16 || mode == 17; }</span>
+<span><a href="source/mesh__FaceContactSchedule.h.html#L4">4</a>inline bool shouldRunFaceContact(int mode, unsigned iteration) {</span>
+<span><a href="source/mesh__FaceContactSchedule.h.html#L5">5</a>  return mode == 16 || (mode == 17 &amp;&amp; iteration &gt; 0 &amp;&amp; iteration % 5 == 0);</span>
+<span><a href="source/mesh__FaceContactSchedule.h.html#L6">6</a>}</span>
+</pre></section><section id="physics"><h2>6. 원래 물리 계산: 위치·형태·속도</h2><h3>6-1. 위치 예측</h3><p>가속도를 속도에 더하고, 갱신된 속도로 위치를 움직인다. 이 예상 위치는 아직 충돌이나 천의 모양을 만족하지 않을 수 있다.</p><p><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L7">dependencies/PositionBasedDynamics/PositionBasedDynamics/TimeIntegration.cpp:7</a></p><pre><span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L7">7</a>void TimeIntegration::semiImplicitEuler(</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L8">8</a>	const Real h, </span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L9">9</a>	const Real mass, </span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L10">10</a>	Vector3r &amp;position,</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L11">11</a>	Vector3r &amp;velocity,</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L12">12</a>	const Vector3r &amp;acceleration)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L13">13</a>{				</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L14">14</a>	if (mass != 0.0)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L15">15</a>	{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L16">16</a>		velocity += acceleration * h;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L17">17</a>		position += velocity * h;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L18">18</a>	}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L19">19</a>}</span>
+</pre><h3>6-2. 형태 보정 25회</h3><p>변형 제약과 굽힘 제약으로 천의 모양을 보정한다. 같은 그룹의 제약은 정점을 공유하지 않도록 묶었고 CPU OpenMP로 처리한다. 그룹끼리는 순서가 있다. 각 반복이 끝난 뒤 hook을 호출하므로 16-1 충돌 처리가 그 위치를 다시 바꿀 수 있다.</p><p><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L234">dependencies/PositionBasedDynamics/Simulation/TimeStepController.cpp:234</a></p><pre><span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L234">234</a>void TimeStepController::positionConstraintProjection(SimulationModel &amp;model, const ProjectionHook&amp; hook)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L235">235</a>{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L236">236</a>	m_iterations = 0;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L237">237</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L238">238</a>	// init constraint groups if necessary</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L239">239</a>	model.initConstraintGroups();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L240">240</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L241">241</a>	SimulationModel::RigidBodyVector &amp;rb = model.getRigidBodies();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L242">242</a>	SimulationModel::ConstraintVector &amp;constraints = model.getConstraints();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L243">243</a>	SimulationModel::ConstraintGroupVector &amp;groups = model.getConstraintGroups();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L244">244</a>	SimulationModel::RigidBodyContactConstraintVector &amp;contacts = model.getRigidBodyContactConstraints();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L245">245</a>	SimulationModel::ParticleSolidContactConstraintVector &amp;particleTetContacts = model.getParticleSolidContactConstraints();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L246">246</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L247">247</a>	// init constraints for this time step if necessary</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L248">248</a>	for (auto &amp; constraint : constraints)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L249">249</a>	{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L250">250</a>		constraint-&gt;initConstraintBeforeProjection(model);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L251">251</a>	}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L252">252</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L253">253</a>	while (m_iterations &lt; m_maxIterations)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L254">254</a>	{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L255">255</a>		for (unsigned int group = 0; group &lt; groups.size(); group++)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L256">256</a>		{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L257">257</a>			const int groupSize = (int)groups[group].size();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L258">258</a>			#pragma omp parallel if(groupSize &gt; MIN_PARALLEL_SIZE) default(shared)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L259">259</a>			{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L260">260</a>				#pragma omp for schedule(static) </span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L261">261</a>				for (int i = 0; i &lt; groupSize; i++)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L262">262</a>				{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L263">263</a>					const unsigned int constraintIndex = groups[group][i];</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L264">264</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L265">265</a>					constraints[constraintIndex]-&gt;updateConstraint(model);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L266">266</a>					constraints[constraintIndex]-&gt;solvePositionConstraint(model, m_iterations);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L267">267</a>				}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L268">268</a>			}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L269">269</a>		}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L270">270</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L271">271</a>		for (unsigned int i = 0; i &lt; particleTetContacts.size(); i++)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L272">272</a>		{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L273">273</a>			particleTetContacts[i].solvePositionConstraint(model, m_iterations);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L274">274</a>		}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L275">275</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L276">276</a>		m_iterations++;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L277">277</a>		if (hook) hook(m_iterations);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L278">278</a>	}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L279">279</a>}</span>
+</pre><h3>6-3. 주변에 영향이 전달되는 실제 코드</h3><p>UVStrainTriangleConstraint는 세 정점의 위치를 참조로 가져와 보정량 corr1~3을 계산하고 각 위치에 더한다. 한 정점을 붙잡으면 다음 계산의 입력이 바뀌어 연결된 다른 점의 보정도 달라진다. 굽힘 제약은 인접 삼각형의 네 정점을 함께 사용한다.</p><p><a href="source/mesh__PBDConstraints.cpp.html#L279">mesh/PBDConstraints.cpp:279</a></p><pre><span><a href="source/mesh__PBDConstraints.cpp.html#L279">279</a>bool UVStrainTriangleConstraint::solvePositionConstraint(</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L280">280</a>    SimulationModel &amp;model, const unsigned int iter) {</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L281">281</a>  ParticleData &amp;pd = model.getParticles();</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L282">282</a></span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L283">283</a>  const unsigned i1 = m_bodies[0];</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L284">284</a>  const unsigned i2 = m_bodies[1];</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L285">285</a>  const unsigned i3 = m_bodies[2];</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L286">286</a></span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L287">287</a>  Vector3r &amp;x1 = pd.getPosition(i1);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L288">288</a>  Vector3r &amp;x2 = pd.getPosition(i2);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L289">289</a>  Vector3r &amp;x3 = pd.getPosition(i3);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L290">290</a></span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L291">291</a>  const Real invMass1 = pd.getInvMass(i1);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L292">292</a>  const Real invMass2 = pd.getInvMass(i2);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L293">293</a>  const Real invMass3 = pd.getInvMass(i3);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L294">294</a></span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L295">295</a>  Vector3r corr1, corr2, corr3;</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L296">296</a>  // const bool res = PositionBasedDynamics::solve_FEMTriangleConstraint(</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L297">297</a>  const bool res = solve_UVStrainTriangleConstraint(</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L298">298</a>      x1, invMass1, x2, invMass2, x3, invMass3, m_invRestMat,</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L299">299</a>      model.getValue&lt;Real&gt;(SimulationModel::CLOTH_STIFFNESS_XX),</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L300">300</a>      model.getValue&lt;Real&gt;(SimulationModel::CLOTH_STIFFNESS_YY),</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L301">301</a>      model.getValue&lt;Real&gt;(SimulationModel::CLOTH_STIFFNESS_XY),</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L302">302</a>      // model.getValue&lt;bool&gt;(SimulationModel::CLOTH_NORMALIZE_STRETCH),</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L303">303</a>      // model.getValue&lt;bool&gt;(SimulationModel::CLOTH_NORMALIZE_SHEAR),</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L304">304</a>      false, false, corr1, corr2, corr3);</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L305">305</a></span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L306">306</a>  if (res) {</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L307">307</a>    if (invMass1 != 0.0f)</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L308">308</a>      x1 += corr1;  //*0.001*invMass1;</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L309">309</a>    if (invMass2 != 0.0f)</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L310">310</a>      x2 += corr2;  //*0.001*invMass2;</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L311">311</a>    if (invMass3 != 0.0f)</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L312">312</a>      x3 += corr3;  //*0.001*invMass3;</span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L313">313</a></span>
+<span><a href="source/mesh__PBDConstraints.cpp.html#L314">314</a>    // if(invMass1 &gt; 0)</span>
+</pre><h3>6-4. 속도 재계산과 SDF</h3><p>위치를 보정한 뒤 프레임 시작 위치와의 차이를 dt로 나눠 속도를 계산한다. 그 다음 SDF 충돌 검출과 속도 접촉 보정이 추가된다. 따라서 최종 위치가 정지해도 뒤의 접촉 처리 때문에 저장된 속도는 0이 아닐 수 있다. 이번에 확인한 고정을 “속도 변수가 항상 0”이라고 설명하면 틀린다.</p><p><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L42">dependencies/PositionBasedDynamics/PositionBasedDynamics/TimeIntegration.cpp:42</a></p><pre><span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L42">42</a>void TimeIntegration::velocityUpdateFirstOrder(</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L43">43</a>	const Real h,</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L44">44</a>	const Real mass,</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L45">45</a>	const Vector3r &amp;position,</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L46">46</a>	const Vector3r &amp;oldPosition,</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L47">47</a>	Vector3r &amp;velocity)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L48">48</a>{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L49">49</a>	if (mass != 0.0)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L50">50</a>		velocity = (1.0 / h) * (position - oldPosition);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L51">51</a>}</span>
+</pre><p><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L176">dependencies/PositionBasedDynamics/Simulation/TimeStepController.cpp:176</a></p><pre><span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L176">176</a>		STOP_TIMING_AVG;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L177">177</a>	}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L178">178</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L179">179</a>	velocityConstraintProjection(model);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L180">180</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L181">181</a>	//////////////////////////////////////////////////////////////////////////</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L182">182</a>	// update motor joint targets</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L183">183</a>	//////////////////////////////////////////////////////////////////////////</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L184">184</a>	SimulationModel::ConstraintVector &amp;constraints = model.getConstraints();</span>
+</pre><p>SDF 검사는 저장된 거리장에서 값을 조회하고 접촉 허용거리를 뺀다. 이 추가 검사 경로 자체가 면 내부 전체를 샘플링하는 것은 아니다.</p><p><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L66">dependencies/PositionBasedDynamics/Simulation/CubicSDFCollisionDetection.cpp:66</a></p><pre><span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L66">66</a>double CubicSDFCollisionDetection::CubicSDFCollisionObject::distance(const Eigen::Vector3d &amp;x, const Real tolerance)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L67">67</a>{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L68">68</a>	const Eigen::Vector3d scaled_x = x.cwiseProduct(m_scale.template cast&lt;double&gt;().cwiseInverse());</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L69">69</a>	const double dist = m_sdf-&gt;interpolate(0, scaled_x);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L70">70</a>	if (dist == std::numeric_limits&lt;double&gt;::max())</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L71">71</a>		return dist;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L72">72</a>	return m_invertSDF * m_scale[0]*dist - tolerance;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L73">73</a>}</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L74">74</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L75">75</a>bool CubicSDFCollisionDetection::CubicSDFCollisionObject::collisionTest(const Vector3r &amp;x, const Real tolerance, Vector3r &amp;cp, Vector3r &amp;n, Real &amp;dist, const Real maxDist)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L76">76</a>{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L77">77</a>	const Vector3r scaled_x = x.cwiseProduct(m_scale.cwiseInverse());</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L78">78</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L79">79</a>	Eigen::Vector3d normal;	</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L80">80</a>	double d = m_sdf-&gt;interpolate(0, scaled_x.template cast&lt;double&gt;(), &amp;normal);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L81">81</a>	if (d == std::numeric_limits&lt;Real&gt;::max())</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L82">82</a>		return false;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L83">83</a>	dist = static_cast&lt;Real&gt;(m_invertSDF * d - tolerance);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L84">84</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L85">85</a>	normal = m_invertSDF * normal;</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L86">86</a>	if (dist &lt; maxDist)</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L87">87</a>	{</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L88">88</a>		normal.normalize();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L89">89</a>		n = normal.template cast&lt;Real&gt;();</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L90">90</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L91">91</a>		cp = (scaled_x - dist * n);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L92">92</a>		cp = cp.cwiseProduct(m_scale);</span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L93">93</a></span>
+<span><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L94">94</a>		return true;</span>
+</pre><p>전체 프레임 코드 원문: <a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L70">dependencies/PositionBasedDynamics/Simulation/TimeStepController.cpp:70</a> · 제약 그룹 생성 원문: <a href="source/dependencies__PositionBasedDynamics__Simulation__SimulationModel.cpp.html#L698">dependencies/PositionBasedDynamics/Simulation/SimulationModel.cpp:698</a> · 접촉 속도 보정 원문: <a href="source/dependencies__PositionBasedDynamics__Simulation__Constraints.cpp.html#L1846">dependencies/PositionBasedDynamics/Simulation/Constraints.cpp:1846</a></p></section><section id="contact"><h2>7. SweptFaceContact.h 전체 읽기</h2><p>아래는 이 파일의 모든 줄을 순서대로 포함한다. 각 블록에서 ①무엇을 읽는지 ②무엇을 쓰는지 ③언제 빠져나오는지를 확인하면 된다.</p><h3>준비</h3><p>헤더를 한 번만 포함하고 PBD 자료형·배열·알고리즘을 불러온다. 주석은 정적인 발과 움직이는 천을 대상으로 한다고 명시한다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L1">mesh/SweptFaceContact.h:1</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L1">1</a>#pragma once</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L2">2</a>#include &lt;Simulation/SimulationModel.h&gt;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L3">3</a>#include &lt;algorithm&gt;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L4">4</a>#include &lt;array&gt;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L5">5</a>#include &lt;numeric&gt;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L6">6</a></span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L7">7</a>// Static foot against moving cloth. A separating plane shared by the old</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L8">8</a>// and proposed triangle certifies separation throughout linear interpolation.</span>
+</pre><h3>기억할 데이터</h3><p>V는 3D 벡터, Tri는 벡터 3개, Box는 축 정렬 경계상자다. Obstacle은 발 삼각형과 법선·상자, Face는 천 정점 번호와 후보 캐시다. Node는 공간 탐색 트리의 구간과 자식 번호다. old와 fraction은 정점별 상태다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L9">mesh/SweptFaceContact.h:9</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L9">9</a>class SweptFaceContact {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L10">10</a>  using V = Vector3r;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L11">11</a>  using Tri = std::array&lt;V,3&gt;;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L12">12</a>  using Box = Eigen::AlignedBox&lt;Real,3&gt;;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L13">13</a>  static constexpr Real skin = Real(0.00020);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L14">14</a>  struct Obstacle { Tri p; V n; Box box; };</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L15">15</a>  struct Node { Box box; int begin, end, left=-1, right=-1; };</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L16">16</a>  struct Face { Eigen::Vector3i id; Box region; std::vector&lt;int&gt; nearby; };</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L17">17</a>  struct Plane { V n; Real level; };</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L18">18</a>  std::vector&lt;Obstacle&gt; obstacle;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L19">19</a>  std::vector&lt;int&gt; order;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L20">20</a>  std::vector&lt;Node&gt; tree;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L21">21</a>  std::vector&lt;Face&gt; cloth;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L22">22</a>  std::vector&lt;V&gt; old;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L23">23</a>  std::vector&lt;Real&gt; fraction;</span>
+</pre><h3>build: 발을 공간별로 묶는다</h3><p>begin~end는 order 배열의 일부 구간이다. 삼각형 상자를 합친 다음 8개보다 많으면 가장 긴 축의 중심값으로 반씩 나눈다. nth_element는 전체 정렬 대신 가운데를 기준으로 분할한다. 재귀 호출이 두 자식 노드를 만든다. 이미 BVH가 있으므로 매번 모든 발 삼각형을 검사한다고 말하면 안 된다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L24">mesh/SweptFaceContact.h:24</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L24">24</a></span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L25">25</a>  int build(int begin,int end) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L26">26</a>    int index=int(tree.size()); Node node; node.begin=begin; node.end=end;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L27">27</a>    for(int k=begin;k&lt;end;++k) node.box.extend(obstacle[order[k]].box);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L28">28</a>    tree.push_back(node);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L29">29</a>    if(end-begin&gt;8) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L30">30</a>      int axis; node.box.sizes().maxCoeff(&amp;axis); int mid=(begin+end)/2;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L31">31</a>      std::nth_element(order.begin()+begin,order.begin()+mid,order.begin()+end,[&amp;](int a,int b){</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L32">32</a>        return obstacle[a].box.center()[axis]&lt;obstacle[b].box.center()[axis]; });</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L33">33</a>      int left=build(begin,mid),right=build(mid,end);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L34">34</a>      tree[index].left=left;tree[index].right=right;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L35">35</a>    }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L36">36</a>    return index;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L37">37</a>  }</span>
+</pre><h3>query: 근처 후보를 찾는다</h3><p>노드 상자와 천의 검색 범위가 안 겹치면 바로 종료한다. 내부 노드는 자식으로 내려가고, 잎에서는 실제 발 삼각형 상자와 겹치는 것의 번호만 nearby에 넣는다. 아직 실제 면 충돌 판정은 아니다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L38">mesh/SweptFaceContact.h:38</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L38">38</a>  void query(int i,Face&amp; f) const {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L39">39</a>    const Node&amp; n=tree[i]; if(!n.box.intersects(f.region)) return;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L40">40</a>    if(n.left&gt;=0) {query(n.left,f);query(n.right,f);return;}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L41">41</a>    for(int k=n.begin;k&lt;n.end;++k) if(obstacle[order[k]].box.intersects(f.region)) f.nearby.push_back(order[k]);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L42">42</a>  }</span>
+</pre><h3>low / high: 방향으로 투영한다</h3><p>세 점을 n과 내적한 결과 중 최솟값·최댓값을 구한다. 삼각형을 특정 방향에서 봤을 때 차지하는 구간의 양 끝이다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L43">mesh/SweptFaceContact.h:43</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L43">43</a>  static Real low(const Tri&amp; p,const V&amp; n) {return std::min({n.dot(p[0]),n.dot(p[1]),n.dot(p[2])});}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L44">44</a>  static Real high(const Tri&amp; p,const V&amp; n) {return std::max({n.dot(p[0]),n.dot(p[1]),n.dot(p[2])});}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L45">45</a></span>
+</pre><h3>needsContact의 질문</h3><p>“진짜 교차했나?”보다 “이전·이후 천 삼각형을 같은 평면으로 안전하게 분리할 수 있나?”를 묻는다. 반환 true는 보정 후보이며, 정확한 충돌 시각을 구하는 CCD 함수는 아니다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L46">mesh/SweptFaceContact.h:46</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L46">46</a>  // SAT axes include both face normals and all nine edge pair normals.</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L47">47</a>  // A shared plane is sufficient even when the cloth face rotates.</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L48">48</a>  static bool needsContact(const Tri&amp; a,const Tri&amp; b,const Obstacle&amp; o,Plane&amp; plane) {</span>
+</pre><h3>test 람다: 한 방향에서 분리 확인</h3><p>best는 이전 천 삼각형과 발 사이에서 찾은 가장 큰 간격이다. 길이가 거의 0인 축은 버린다. 방향을 정규화하고 양쪽 방향을 확인한다. 이전과 이후 천 삼각형 모두 같은 평면 바깥에 skin의 99% 이상 떨어져 있으면 분리를 확인한다. 그렇지 않으면 이전 상태에서 간격이 가장 큰 평면을 기억한다. test의 true는 분리 성공이어서 needsContact의 false로 연결된다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L49">mesh/SweptFaceContact.h:49</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L49">49</a>    Real best=-std::numeric_limits&lt;Real&gt;::max();</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L50">50</a>    auto test=[&amp;](const V&amp; direction) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L51">51</a>      Real length=direction.norm(); if(length&lt;Real(1e-12))return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L52">52</a>      V n=direction/length;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L53">53</a>      for(int side=0;side&lt;2;++side,n=-n) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L54">54</a>        Real level=high(o.p,n), gap=low(a,n)-level;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L55">55</a>        if(gap&gt;=skin*.99f &amp;&amp; low(b,n)-level&gt;=skin*.99f) return true;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L56">56</a>        if(gap&gt;best){best=gap;plane={n,level};}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L57">57</a>      }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L58">58</a>      return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L59">59</a>    };</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L60">60</a>    if(test(o.n))return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L61">61</a>    V ea[3],eb[3]; for(int k=0;k&lt;3;++k){ea[k]=a[(k+1)%3]-a[k];eb[k]=o.p[(k+1)%3]-o.p[k];}</span>
+</pre><h3>어떤 방향들을 검사하는가</h3><p>발 면 법선 1개, 이전 천 면 법선 1개, 양쪽 변의 외적 9개를 검사한다. 퇴화 축은 건너뛴다. 어느 축에서도 분리를 못 확인하면 보정 대상으로 삼는다. 이전 상태의 최대 간격마저 음수면 발 면 법선 방향의 평면을 쓴다. 이 평면 선택이 모든 상황의 최단 복구 방향을 보장하지는 않는다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L62">mesh/SweptFaceContact.h:62</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L62">62</a>    if(test(ea[0].cross(ea[1])))return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L63">63</a>    for(const auto&amp; e:ea)for(const auto&amp; g:eb)if(test(e.cross(g)))return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L64">64</a>    if(best&lt;0) plane={o.n,high(o.p,o.n)}; // recover an initially intersecting face outwards</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L65">65</a>    return true;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L66">66</a>  }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L67">67</a>  void pass(PBD::ParticleData&amp; pd,bool clip) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L68">68</a>    for(auto&amp; f:cloth) {</span>
+</pre><h3>pass의 앞부분: 이전·현재 위치와 후보</h3><p>각 천 면의 세 점을 old에서 a로, 현재 입자 위치에서 b로 복사한다. 두 상태를 포함한 상자를 skin만큼 넓힌다. 기존 캐시 범위를 벗어났을 때만 다시 검색하고, 범위에 4mm 여유를 추가해 다음 호출에서 재사용한다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L69">mesh/SweptFaceContact.h:69</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L69">69</a>      Tri a,b;Box bounds;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L70">70</a>      for(int k=0;k&lt;3;++k){a[k]=old[f.id[k]];b[k]=pd.getPosition(f.id[k]);bounds.extend(a[k]);bounds.extend(b[k]);}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L71">71</a>      bounds.min().array()-=skin;bounds.max().array()+=skin;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L72">72</a>      if(f.region.isEmpty() || !f.region.contains(bounds)){</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L73">73</a>        f.region=bounds; f.region.min().array()-=Real(.004);f.region.max().array()+=Real(.004);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L74">74</a>        f.nearby.clear();query(0,f);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L75">75</a>      }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L76">76</a>      for(int j:f.nearby){</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L77">77</a>        const auto&amp; o=obstacle[j];if(!o.box.intersects(bounds))continue;</span>
+</pre><h3>후보별 검사와 정점 선택</h3><p>상자가 겹치는 발 면만 needsContact로 넘긴다. 보정 대상이면 세 정점을 살핀다. 역질량 0인 고정점은 건너뛴다. 선택한 평면 바깥 skin 이상인 점도 건너뛴다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L78">mesh/SweptFaceContact.h:78</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L78">78</a>        Plane plane;if(!needsContact(a,b,o,plane))continue;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L79">79</a>        for(int k=0;k&lt;3;++k){</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L80">80</a>          int id=f.id[k]; if(pd.getInvMass(id)==0)continue;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L81">81</a>          Real end=plane.n.dot(b[k])-plane.level;</span>
+</pre><h3>두 가지 처리: 위치 투영 또는 이동 비율 계산</h3><p>clip=false이면 부족한 간격만큼 법선 방향으로 위치를 밀어낸다. b와 실제 pd 위치를 즉시 바꾸므로 다음 후보와 다음 천 면은 달라진 상태를 읽을 수 있다. clip=true이면 위치를 바꾸지 않고 fraction의 최솟값을 기록한다. start>0 및 end<start일 때만 계산하며, start가 skin*0.9보다 작으면 분자가 음수가 되어 0으로 잘린다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L82">mesh/SweptFaceContact.h:82</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L82">82</a>          if(end&gt;=skin)continue;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L83">83</a>          if(clip){</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L84">84</a>            Real start=plane.n.dot(a[k])-plane.level;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L85">85</a>            if(start&gt;0 &amp;&amp; end&lt;start) fraction[id]=std::min(fraction[id],std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1)));</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L86">86</a>          }else{</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L87">87</a>            b[k]+=(skin-end)*plane.n; pd.getPosition(id)=b[k];</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L88">88</a>            bounds.extend(b[k]);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L89">89</a>          }</span>
+</pre><h3>반복 종료와 진단 함수 시작</h3><p>모든 후보·면을 처리하고 pass가 끝난다. 아래 pierces는 실제 이동 보정이 아니라 report에서 쓰는 진단용 함수다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L90">mesh/SweptFaceContact.h:90</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L90">90</a>        }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L91">91</a>      }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L92">92</a>    }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L93">93</a>  }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L94">94</a>  // Independent endpoint diagnostic: a segment pierces the open triangle.</span>
+</pre><h3>pierces: 선분이 면 내부를 관통하는지</h3><p>선분과 삼각형의 교차를 double로 계산한다. 모서리·꼭짓점·선분 끝 근처는 조건에서 제외한다. 평행한 경우도 false다. 따라서 이것 하나가 모든 퇴화·공면·자기 교차를 검증하는 완전한 판정기는 아니다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L95">mesh/SweptFaceContact.h:95</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L95">95</a>  static bool pierces(const V&amp; a,const V&amp; b,const Tri&amp; t,Real&amp; hitX) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L96">96</a>    Eigen::Vector3d e=(t[1]-t[0]).cast&lt;double&gt;(),f=(t[2]-t[0]).cast&lt;double&gt;();</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L97">97</a>    Eigen::Vector3d d=(b-a).cast&lt;double&gt;(),q=(a-t[0]).cast&lt;double&gt;();</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L98">98</a>    Eigen::Vector3d h=d.cross(f); double det=e.dot(h);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L99">99</a>    if(std::abs(det)&lt;1e-16)return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L100">100</a>    double u=q.dot(h)/det,v=d.dot(q.cross(e))/det,s=f.dot(q.cross(e))/det;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L101">101</a>    if(u&lt;=1e-8||v&lt;=1e-8||u+v&gt;=1-1e-8||s&lt;=1e-8||s&gt;=1-1e-8)return false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L102">102</a>    hitX=a.x()+Real(s)*d.x();return true;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L103">103</a>  }</span>
+</pre><h3>report: 화면 보정과 별도인 진단</h3><p>현재 천 면과 주변 발 면의 변을 서로 교차 검사해 통계 값을 출력한다. report가 호출되지 않아도 실제 충돌 보정은 실행된다. report의 toe 수치나 최소 x 보조 지표를 SDF 또는 정확한 모든 관통 판정과 혼동하지 않는다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L104">mesh/SweptFaceContact.h:104</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L104">104</a> public:</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L105">105</a>  void report(PBD::ParticleData&amp; pd,int frame) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L106">106</a>    if(tree.empty())return;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L107">107</a>    int crossed=0,toe=0;Real footTip=tree[0].box.min().x(),sockTip=std::numeric_limits&lt;Real&gt;::max();</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L108">108</a>    for(auto&amp; f:cloth){</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L109">109</a>      Tri t;Box box;for(int k=0;k&lt;3;++k){t[k]=pd.getPosition(f.id[k]);box.extend(t[k]);sockTip=std::min(sockTip,t[k].x());}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L110">110</a>      if(!f.region.contains(box)){f.region=box;f.nearby.clear();query(0,f);}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L111">111</a>      bool any=false,front=false;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L112">112</a>      for(int j:f.nearby){const auto&amp; o=obstacle[j];if(!box.intersects(o.box))continue;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L113">113</a>        for(int k=0;k&lt;3;++k){Real x;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L114">114</a>          if(pierces(t[k],t[(k+1)%3],o.p,x)){any=true;front|=x&lt;footTip+Real(.05);}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L115">115</a>          if(pierces(o.p[k],o.p[(k+1)%3],t,x)){any=true;front|=x&lt;footTip+Real(.05);}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L116">116</a>        }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L117">117</a>      }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L118">118</a>      crossed+=any;toe+=front;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L119">119</a>    }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L120">120</a>    std::cout&lt;&lt;&quot;FACE16,&quot;&lt;&lt;frame&lt;&lt;&quot;,&quot;&lt;&lt;crossed&lt;&lt;&quot;,&quot;&lt;&lt;toe&lt;&lt;&quot;,&quot;&lt;&lt;std::max(Real(0),sockTip-footTip)*1000&lt;&lt;std::endl;</span>
+</pre><h3>삼각형 등록</h3><p>발 삼각형은 외적으로 법선을 만들고 퇴화면은 버린다. 그 뒤 삼각형·단위 법선·상자를 저장한다. 천은 세 정점 번호만 등록한다. 천의 실제 위치는 pass마다 pd에서 읽는다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L121">mesh/SweptFaceContact.h:121</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L121">121</a>  }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L122">122</a>  void addObstacle(const V&amp; a,const V&amp; b,const V&amp; c) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L123">123</a>    V n=(b-a).cross(c-a); if(n.squaredNorm()&lt;1e-20f)return;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L124">124</a>    Obstacle o{{a,b,c},n.normalized(),Box()};o.box.extend(a);o.box.extend(b);o.box.extend(c);obstacle.push_back(o);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L125">125</a>  }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L126">126</a>  void addCloth(const Eigen::Vector3i&amp; ids){cloth.push_back({ids,Box(),{}});}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L127">127</a>  void initialize(PBD::ParticleData&amp; pd) {</span>
+</pre><h3>initialize: 처음 5번 복구</h3><p>발 BVH를 만들고 이전 위치 배열을 준비한다. 위치를 밀어내는 pass(false)를 5회 수행하며, 매회 old를 갱신한다. 이것은 위치 보정 25회와 별개의 초기 복구이며, 적용 시 순간적인 형태 변화가 생길 수 있다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L128">mesh/SweptFaceContact.h:128</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L128">128</a>    if(obstacle.empty())return;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L129">129</a>    order.resize(obstacle.size());std::iota(order.begin(),order.end(),0);build(0,int(order.size()));</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L130">130</a>    old.resize(pd.size());fraction.resize(pd.size());</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L131">131</a>    for(unsigned i=0;i&lt;pd.size();++i)old[i]=pd.getPosition(i);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L132">132</a>    for(int k=0;k&lt;5;++k){pass(pd,false);for(unsigned i=0;i&lt;pd.size();++i)old[i]=pd.getPosition(i);}</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L133">133</a>  }</span>
+</pre><h3>limitMotion: 실제 호출되는 진입점</h3><p>먼저 위치를 밀어낸다. fraction을 모두 1로 초기화한 뒤 clip 검사로 제한 비율을 구한다. 마지막에 현재 위치를 old와의 선분 위로 되돌리고 그 위치를 다음 호출의 old로 저장한다. 16-1에서는 이 호출 사이에 형태 보정이 5번 진행된다. old는 프레임 시작에 매번 리셋되는 값이 아니다.</p><p><a href="source/mesh__SweptFaceContact.h.html#L134">mesh/SweptFaceContact.h:134</a></p><pre><span><a href="source/mesh__SweptFaceContact.h.html#L134">134</a>  void limitMotion(PBD::ParticleData&amp; pd) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L135">135</a>    if(tree.empty())return;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L136">136</a>    pass(pd,false);std::fill(fraction.begin(),fraction.end(),Real(1));pass(pd,true);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L137">137</a>    for(unsigned i=0;i&lt;pd.size();++i) {</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L138">138</a>      auto&amp; x=pd.getPosition(i); if(fraction[i]&lt;1)x=old[i]+fraction[i]*(x-old[i]);</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L139">139</a>      old[i]=x;</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L140">140</a>    }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L141">141</a>  }</span>
+<span><a href="source/mesh__SweptFaceContact.h.html#L142">142</a>};</span>
+</pre></section><section id="gpu-existing"><h2>8. 이미 GPU에서 계산하는 부분</h2><p>YarnMapper의 gpu_compute 조건이 참이면 실의 변형과 월드 좌표 매핑을 Compute Shader로 처리한다. 베이스 메시 PBD가 GPU로 옮겨졌다는 뜻은 아니다. 먼저 CPU에서 베이스 메시와 일부 면·정점 데이터를 계산한 뒤 버퍼를 보낸다.</p><p><a href="source/yarns__YarnMapper.cpp.html#L145">yarns/YarnMapper.cpp:145</a></p><pre><span><a href="source/yarns__YarnMapper.cpp.html#L145">145</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L146">146</a>  // WORLD SPACE MESH CHANGES</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L147">147</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L148">148</a>  mesh.compute_face_data();  // face normals, deformation grad., and I,II</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L149">149</a>  // interpolate face data to vertices</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L150">150</a>  mesh.compute_vertex_normals();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L151">151</a>  mesh.compute_vertex_defF();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L152">152</a>  mesh.compute_vertex_strains();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L153">153</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L154">154</a>  m_timer.tock(&quot;mesh: strains&quot;);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L155">155</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L156">156</a>  if (m_settings.gpu_compute) {</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L157">157</a>    // buffer worldspace mesh data to the GPU</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L158">158</a>    m_glq0.begin();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L159">159</a>    mesh.X.bufferData();  // push updated positions to gpu</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L160">160</a>    mesh.vertex_strains.bufferData();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L161">161</a>    mesh.vertex_normals.bufferData();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L162">162</a>    mesh.defF.bufferData();  // for edge normal transformation</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L163">163</a>    if (m_settings.phong_deformation &gt; 0)</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L164">164</a>      mesh.vertex_defF.bufferData();  // for phong deformation</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L165">165</a>    m_glq0.end();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L166">166</a>    m_timer.tockDuration(&quot;mesh: buffer&quot;,</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L167">167</a>                         m_glq0.result&lt;Magnum::UnsignedInt&gt;() / 1000);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L168">168</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L169">169</a>    m_glq1.begin();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L170">170</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L171">171</a>    // allocate world-space yarn vertices Xws on gpu if necessary</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L172">172</a>    if (m_soup.get_Xws().getGPUSize() != m_soup.get_Xms().getGPUSize())</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L173">173</a>      m_soup.get_Xws().allocateGPU(m_soup.get_Xms().getCPUSize());</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L174">174</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L175">175</a>    // compute shader for local displacement, storing deformed world space in</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L176">176</a>    // Xws</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L177">177</a>    m_deformShader.compute(</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L178">178</a>        m_soup.get_Xws().getGPUSize(), m_soup.get_Xws().gpu(),</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L179">179</a>        m_soup.get_Xms().gpu(), m_soup.get_B0().gpu(),</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L180">180</a>        mesh.vertex_strains.gpu(), mesh.Fms.gpu(), m_model-&gt;getTexAxes().gpu(),</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L181">181</a>        m_model-&gt;getTexData().gpu(), m_settings.deform_reference,</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L182">182</a>        m_settings.linearized_bending, m_settings.svdclamp);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L183">183</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L184">184</a>    // memory barrier so that the next compute shader gets updated values</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L185">185</a>    // NOTE: current version of Magnum defines wrong constant, so need raw GL.</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L186">186</a>    // after updating Magnum, replace with:</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L187">187</a>    // Magnum::GL::Renderer::setMemoryBarrier(Magnum::GL::Renderer::MemoryBarrier::ShaderStorage);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L188">188</a>    glMemoryBarrier(GLbitfield(GL_SHADER_STORAGE_BARRIER_BIT));</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L189">189</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L190">190</a>    m_glq1.end();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L191">191</a>    m_timer.tockDuration(&quot;yarns: deform&quot;,</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L192">192</a>                         m_glq1.result&lt;Magnum::UnsignedInt&gt;() / 1000);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L193">193</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L194">194</a>    // compute shader for embedded mapping to world space</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L195">195</a>    m_glq2.begin();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L196">196</a>    if (m_settings.shell_map)</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L197">197</a>      m_shellMapShader.compute(</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L198">198</a>          m_soup.get_Xws().getGPUSize(), m_soup.get_Xws().gpu(),</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L199">199</a>          m_soup.get_B0().gpu(), mesh.invDmU.gpu(), mesh.vertex_normals.gpu(),</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L200">200</a>          mesh.X.gpu(), mesh.F.gpu(), mesh.Fms.gpu(), mesh.defF.gpu(),</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L201">201</a>          mesh.vertex_defF.gpu(), mesh.U.gpu(), m_settings.phong_deformation);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L202">202</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L203">203</a>    // memory barrier so that vertex shader gets updated values</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L204">204</a>    Magnum::GL::Renderer::setMemoryBarrier(</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L205">205</a>        Magnum::GL::Renderer::MemoryBarrier::VertexAttributeArray);</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L206">206</a></span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L207">207</a>    m_glq2.end();</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L208">208</a>    m_timer.tockDuration(&quot;yarns: map&quot;,</span>
+<span><a href="source/yarns__YarnMapper.cpp.html#L209">209</a>                         m_glq2.result&lt;Magnum::UnsignedInt&gt;() / 1000);</span>
+</pre><p>DeformShader는 C++ 래퍼이고 실제 병렬 계산은 DeformShader.comp의 GLSL이다. GPU로 전환하면 C++이 버퍼·실행 순서를 관리하고 GLSL이 각 데이터의 계산을 수행하는 구조를 사용할 수 있다. 아래 bind는 입력/출력 버퍼 연결, dispatchCompute는 작업 묶음 실행이다. 128 등 작업 그룹 크기는 하드웨어·커널 특성에 따라 측정해서 고른다.</p><p><a href="source/yarns__shaders__DeformShader.cpp.html#L34">yarns/shaders/DeformShader.cpp:34</a></p><pre><span><a href="source/yarns__shaders__DeformShader.cpp.html#L34">34</a>  _deformUniform     = uniformLocation(&quot;deform_reference&quot;);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L35">35</a>  _linearizedBending = uniformLocation(&quot;linearized_bending&quot;);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L36">36</a>  _minEig            = uniformLocation(&quot;min_eig&quot;);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L37">37</a>  _numVertsUniform   = uniformLocation(&quot;num_vertices&quot;);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L38">38</a>}</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L39">39</a></span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L40">40</a>void DeformShader::compute(size_t N, Magnum::GL::Buffer &amp;Xws,</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L41">41</a>                           Magnum::GL::Buffer &amp;Xms, Magnum::GL::Buffer &amp;B0,</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L42">42</a>                           Magnum::GL::Buffer &amp;mS, Magnum::GL::Buffer &amp;mFms,</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L43">43</a>                           Magnum::GL::Buffer &amp;texHeader,</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L44">44</a>                           Magnum::GL::Buffer &amp;texData, float deform_reference,</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L45">45</a>                           float linearized_bending, float min_eig) {</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L46">46</a>  Xws.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::XwsBuffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L47">47</a>  Xms.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::XmsBuffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L48">48</a>  B0.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::Bary0Buffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L49">49</a>  mS.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::MeshStrainBuffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L50">50</a>  mFms.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::MeshFmsBuffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L51">51</a>  texHeader.bind(Magnum::GL::Buffer::Target::ShaderStorage,</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L52">52</a>                 SSBO::TexAxesBuffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L53">53</a>  texData.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::TexDataBuffer);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L54">54</a>  setUniform(_deformUniform, deform_reference);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L55">55</a>  setUniform(_linearizedBending, linearized_bending);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L56">56</a>  setUniform(_minEig, min_eig);</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L57">57</a>  setUniform(_numVertsUniform, uint32_t(N));</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L58">58</a></span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L59">59</a>  dispatchCompute(Magnum::Vector3ui{</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L60">60</a>      uint32_t(std::ceil(N * 1.0f / DEFORMSHADER_WRKGRPSIZE)), 1, 1});</span>
+<span><a href="source/yarns__shaders__DeformShader.cpp.html#L61">61</a>}</span>
+</pre></section><section id="snag"><h2>9. 걸림을 이 코드로 설명하기</h2><p>쉬운 설명: 천을 움직여도 충돌 계산이 한 점을 계속 제자리로 돌려놓아 압정처럼 만든다. 주변은 움직이므로 연결된 면이 늘어난다. “충돌이니 반드시 완전히 고정돼야 한다”는 뜻은 아니다.</p><table><tr><th>실험</th><th>확인한 결과</th></tr><tr><td>343부터 16-1</td><td>정점 9는 343~1000에서 동일 위치. 선택 평면 start=0.070736mm < skin*0.9=0.18mm라 비율이 0으로 제한됨.</td></tr><tr><td>처음부터 16-1</td><td>정점 1622가 간헐적으로 멈춘 뒤 215~1000에서 동일 위치. 이웃 모서리는 초기의 약 2.88배.</td></tr><tr><td>단일 정점 대조</td><td>500부터 정점9의 마지막 제한만 풀면 600에서 2401개 정점의 위치가 0.01mm 넘게 달라짐.</td></tr><tr><td>주의</td><td>면담 영상의 면 번호 동일성 및 모든 뒤집힘의 최초 원인은 별도 확인 필요. 제한 제거 자체는 해결책이 아님.</td></tr></table><p>fraction=0이면 뒤에서 수행한 위치 복구도 old로 돌아갈 수 있다. 이 상태를 새 old로 저장하고 다음 호출에서도 같은 제한이 반복되면 붙잡힌다. GPU로 똑같은 수식을 빠르게 돌려도 이 동작은 그대로다. 안정성 수정과 속도 개선은 별도 검증해야 한다.</p><p><a href="../../../experiments/2026-12-04/snag/report.html">걸림 원인 실험</a> · <a href="../../../experiments/2026-12-04/snag/from_start_report.html">처음부터 적용 실험</a></p></section><section id="gpu"><h2>10. GPU 전환 가능성: 실제 측정 결과</h2><p>RTX 3070 8GB / 드라이버 610.88 / OpenGL 4.6. 처음부터 16-1을 실행한 35·100·500프레임의 실제 needsContact 입력을 기록했다. 총 133,511쌍 중 보정 후보 1,054쌍, 분리 판정 132,457쌍이다. 입력 기록을 추가한 1~500프레임 위치가 기존 실행과 정확히 일치했다.</p><table><tr><th>입력 쌍 수</th><th>C++ CPU(ms)</th><th>GPU 계산만(ms)</th><th>GPU 전송·계산·회수(ms)</th><th>판정 불일치</th></tr><tr><td>256</td><td>0.0083</td><td>0.0061</td><td>0.0390</td><td>0</td></tr><tr><td>1024</td><td>0.0357</td><td>0.0072</td><td>0.0502</td><td>0</td></tr><tr><td>133511</td><td>7.9500</td><td>0.0881</td><td>3.9523</td><td>0</td></tr></table><p>31회 측정 중앙값, GPU 예열 5회. CPU는 단일 스레드이며 입력 해석·결과 쓰기를 포함한다. GPU 계산만은 GPU 타이머, 왕복 시간은 CPU 벽시계로 업로드·실행·메모리 동기화·동기식 결과 읽기를 포함한다. 작은 묶음은 큰 자료의 앞부분이므로 충돌 비율을 맞춘 독립 표본은 아니다.</p><p><strong>판정: 큰 고정 입력 묶음은 GPU 전환 효과가 확인됐다. 작은 묶음은 전송 비용 때문에 느리다. 전체 시뮬레이터 FPS 개선은 아직 확인하지 않았다.</strong> 133,511쌍은 여러 프레임·호출의 입력을 모은 자료이므로 이 속도를 프레임 속도로 환산하면 안 된다. 판정은 모두 같았지만 부동소수점 평면 성분에는 작은 차이가 있었으며 모든 경계 조건의 동일성을 증명하지 않는다.</p><h3>왜 그대로 바꿀 수 없는가</h3><p>실제 pass(false)는 검사하면서 정점 위치를 바로 바꾼다. 다른 후보와 인접 면이 변경된 위치를 읽는다. 이번 GPU 실험은 이미 저장된 입력을 독립적으로 계산했으므로 이 순차 의존성을 해결한 실험은 아니다. 단순히 모든 면을 동시에 수정하면 같은 정점에 쓰기 충돌이 생기고 결과도 달라질 수 있다.</p><table><tr><th>대상</th><th>가능성</th><th>필요한 작업</th></tr><tr><td>고정 입력 needsContact</td><td>GPU 실행 및 일치 확인 완료</td><td>충분히 큰 묶음을 만들고 반복 전송을 줄일 것.</td></tr><tr><td>위치 투영 pass(false)</td><td>설계 변경 필요</td><td>정점 공유가 없는 그룹 또는 보정량 분리·집계. 계산 순서 변화 검증.</td></tr><tr><td>fraction 최솟값</td><td>병렬 축약 가능성 있음</td><td>정점별 후보를 모아 최소값 계산. 부동소수점 atomic 지원을 가정하지 말고 집계 방식 검토.</td></tr><tr><td>위치/속도 적분</td><td>정점별 독립이라 비교적 단순</td><td>단독 이동은 왕복 비용으로 손해일 수 있으므로 데이터 상주 설계.</td></tr><tr><td>PBD 변형·굽힘</td><td>기존 제약 그룹 재사용 가능성</td><td>C++ 가상함수 객체 대신 유형별 연속 배열로 정리, 그룹 순서 유지.</td></tr><tr><td>BVH 탐색</td><td>GPU로 구현 가능</td><td>재귀를 그대로 복사하기보다 배열·스택/반복 탐색으로 변경. 먼저 탐색 비용 측정.</td></tr><tr><td>실 변형·매핑</td><td>이미 GPU 경로 있음</td><td>기존 경로를 재사용하고 기존 시간과 구별.</td></tr></table><h3>권장 구현 순서</h3><p>① 걸림 수식과 정상적인 미끄러짐의 기준을 정한다. ② 현재 CPU에서 탐색·판정·투영·클립·기본 물리 시간을 분리 측정한다. ③ 고정 입력 GPU 판정기를 실제 후보 생성과 연결한다. ④ 정점 공유 문제를 해결한 보정 단계를 시험한다. ⑤ CPU↔GPU 왕복을 줄이도록 한 스텝의 데이터를 GPU에 유지한다. 각 단계에서 같은 초기 상태·힘·시작 시점으로 품질과 전체 시간을 비교한다. 이번 결과만으로 2배 FPS를 약속하지 않는다.</p><p>공식 참고: <a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html">NVIDIA 전송 최소화 지침</a> · <a href="https://registry.khronos.org/OpenGL/specs/gl/GLSLangSpec.4.60.html">Khronos GLSL 메모리·동기화 규칙</a> · <a href="https://mfratarcangeli.github.io/publication/eg2015/">정점 공유를 피하는 PBD 분할 연구</a></p><p>실험 코드와 수치: <a href="../../../experiments/2026-12-04/gpu_probe/benchmark.csv">CSV</a> · <a href="../../../experiments/2026-12-04/gpu_probe/probe.cpp">C++ 측정기</a> · <a href="../../../experiments/2026-12-04/gpu_probe/sat.comp">GLSL 판정기</a></p></section><section id="quiz"><h2>11. 코드를 이해했는지 확인하는 질문</h2><details><summary>16-1을 선택하면 즉시 바뀌는가?</summary><p class="answer">아니다. draft를 바꾸는 선택과 실제 적용+초기화를 구분한다.</p></details><details><summary>5회마다 검사한다는 것은 5프레임마다인가?</summary><p class="answer">아니다. 한 스텝 안의 위치 제약 반복 5·10·15·20·25 뒤다.</p></details><details><summary>needsContact=true이면 반드시 실제 교차인가?</summary><p class="answer">아니다. 사용한 축에서 안전한 분리 평면을 확인하지 못해 보정 대상으로 넘긴 것이다.</p></details><details><summary>a와 b와 pd의 oldPosition은 같은가?</summary><p class="answer">a는 충돌 객체의 old에서 복사한 삼각형, b는 현재 위치 삼각형이다. PBD oldPosition은 별도 프레임 기준이다.</p></details><details><summary>왜 auto& x의 대입이 실제 천을 바꾸는가?</summary><p class="answer">x가 현재 위치 저장소의 참조이기 때문이다.</p></details><details><summary>왜 fraction=0이 미끄러짐도 막는가?</summary><p class="answer">법선 성분만이 아니라 proposed-old 전체 벡터에 0을 곱하기 때문이다.</p></details><details><summary>SDF 양수인데도 면 검사에서 보정할 수 있는가?</summary><p class="answer">그렇다. 정점 거리장 조회와 면의 이동 구간/평면 검사는 서로 다른 질문이다.</p></details><details><summary>GPU만 옮기면 걸림도 해결되는가?</summary><p class="answer">아니다. 같은 수식을 유지하면 같은 문제가 남는다.</p></details><details><summary>GPU 실험에서 왜 256쌍은 느렸는가?</summary><p class="answer">계산이 작아 업로드·실행·결과 회수 비용이 이득보다 컸다.</p></details><details><summary>133,511쌍의 약 2배 개선은 전체 속도 2배인가?</summary><p class="answer">아니다. 고정 입력 판정 묶음만 측정했고 실제 보정 의존성과 다른 물리·렌더링은 포함하지 않았다.</p></details></section><section id="inventory"><h2>12. 프로젝트 C++ 전체 원문 탐색</h2><p>다음 74개는 프로젝트 자체 C++ 파일이다. 원문을 생략하지 않고 줄 번호와 함께 저장했다. 역할 표는 읽는 순서를 잡기 위한 안내이며, 모든 파일을 줄별로 해설한 표는 아니다. 먼저 위 핵심 경로를 이해한 후 UI·렌더링·입출력으로 넓히면 된다.</p><table><tr><th>파일</th><th>줄 수</th><th>역할</th></tr><tr><td><a href="source/arcball__ArcBall.cpp.html#L1">arcball/ArcBall.cpp:1</a></td><td>179</td><td>카메라 회전·이동</td></tr><tr><td><a href="source/arcball__ArcBall.h.html#L1">arcball/ArcBall.h:1</a></td><td>132</td><td>카메라 회전·이동</td></tr><tr><td><a href="source/arcball__ArcBallCamera.h.html#L1">arcball/ArcBallCamera.h:1</a></td><td>100</td><td>카메라 회전·이동</td></tr><tr><td><a href="source/collision_probe.cpp.html#L1">collision_probe.cpp:1</a></td><td>146</td><td>충돌 단계 기록</td></tr><tr><td><a href="source/diagnostics.cpp.html#L1">diagnostics.cpp:1</a></td><td>49</td><td>진단 실행기</td></tr><tr><td><a href="source/EigenDefinitions.h.html#L1">EigenDefinitions.h:1</a></td><td>83</td><td>벡터/행렬 자료형</td></tr><tr><td><a href="source/io__bitsery_eigen.h.html#L1">io/bitsery_eigen.h:1</a></td><td>75</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__export_fbx.cpp.html#L1">io/export_fbx.cpp:1</a></td><td>68</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__export_fbx.h.html#L1">io/export_fbx.h:1</a></td><td>13</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__framesio.cpp.html#L1">io/framesio.cpp:1</a></td><td>36</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__framesio.h.html#L1">io/framesio.h:1</a></td><td>47</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__load_scene.cpp.html#L1">io/load_scene.cpp:1</a></td><td>154</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__load_scene.h.html#L1">io/load_scene.h:1</a></td><td>15</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__objio.cpp.html#L1">io/objio.cpp:1</a></td><td>163</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__objio.h.html#L1">io/objio.h:1</a></td><td>197</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__trafoio.cpp.html#L1">io/trafoio.cpp:1</a></td><td>17</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/io__trafoio.h.html#L1">io/trafoio.h:1</a></td><td>10</td><td>파일 입출력·직렬화</td></tr><tr><td><a href="source/MainApplication.cpp.html#L1">MainApplication.cpp:1</a></td><td>1798</td><td>앱 실행·UI·프레임 진행</td></tr><tr><td><a href="source/MainApplication.h.html#L1">MainApplication.h:1</a></td><td>214</td><td>앱 실행·UI·프레임 진행</td></tr><tr><td><a href="source/mesh__AbstractMeshProvider.h.html#L1">mesh/AbstractMeshProvider.h:1</a></td><td>42</td><td>메시 제공 방식의 공통 인터페이스</td></tr><tr><td><a href="source/mesh__BinSeqAnimation.h.html#L1">mesh/BinSeqAnimation.h:1</a></td><td>117</td><td>저장된 이진 메시 재생</td></tr><tr><td><a href="source/mesh__FaceContactSchedule.h.html#L1">mesh/FaceContactSchedule.h:1</a></td><td>6</td><td>16/16-1 호출 간격</td></tr><tr><td><a href="source/mesh__Frame.h.html#L1">mesh/Frame.h:1</a></td><td>18</td><td>프레임 데이터</td></tr><tr><td><a href="source/mesh__Mesh.cpp.html#L1">mesh/Mesh.cpp:1</a></td><td>282</td><td>메시·면/정점 파생 데이터</td></tr><tr><td><a href="source/mesh__Mesh.h.html#L1">mesh/Mesh.h:1</a></td><td>156</td><td>메시·면/정점 파생 데이터</td></tr><tr><td><a href="source/mesh__ObjSeqAnimation.h.html#L1">mesh/ObjSeqAnimation.h:1</a></td><td>183</td><td>OBJ 메시 시퀀스 재생</td></tr><tr><td><a href="source/mesh__PBDConstraints.cpp.html#L1">mesh/PBDConstraints.cpp:1</a></td><td>495</td><td>사용자 정의 변형 제약</td></tr><tr><td><a href="source/mesh__PBDConstraints.h.html#L1">mesh/PBDConstraints.h:1</a></td><td>77</td><td>사용자 정의 변형 제약</td></tr><tr><td><a href="source/mesh__PBDSimulation.cpp.html#L1">mesh/PBDSimulation.cpp:1</a></td><td>726</td><td>베이스 메시 물리 연결</td></tr><tr><td><a href="source/mesh__PBDSimulation.h.html#L1">mesh/PBDSimulation.h:1</a></td><td>59</td><td>베이스 메시 물리 연결</td></tr><tr><td><a href="source/mesh__SequenceProjection.h.html#L1">mesh/SequenceProjection.h:1</a></td><td>43</td><td>기존 SDF 실험용 보정</td></tr><tr><td><a href="source/mesh__SweptFaceContact.h.html#L1">mesh/SweptFaceContact.h:1</a></td><td>142</td><td>추가 면 충돌</td></tr><tr><td><a href="source/mesh__Trafo.h.html#L1">mesh/Trafo.h:1</a></td><td>18</td><td>좌표 변환</td></tr><tr><td><a href="source/obj2bin.cpp.html#L1">obj2bin.cpp:1</a></td><td>169</td><td>OBJ→이진 변환</td></tr><tr><td><a href="source/render__MeshDrawable.h.html#L1">render/MeshDrawable.h:1</a></td><td>65</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__ObsMeshDrawable.h.html#L1">render/ObsMeshDrawable.h:1</a></td><td>68</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__render_definitions.h.html#L1">render/render_definitions.h:1</a></td><td>23</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__GroundShader.cpp.html#L1">render/shaders/GroundShader.cpp:1</a></td><td>70</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__GroundShader.h.html#L1">render/shaders/GroundShader.h:1</a></td><td>47</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__MeshShader.cpp.html#L1">render/shaders/MeshShader.cpp:1</a></td><td>90</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__MeshShader.h.html#L1">render/shaders/MeshShader.h:1</a></td><td>52</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__ObsMeshShader.cpp.html#L1">render/shaders/ObsMeshShader.cpp:1</a></td><td>66</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__ObsMeshShader.h.html#L1">render/shaders/ObsMeshShader.h:1</a></td><td>41</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__SsaoApplyShader.cpp.html#L1">render/shaders/SsaoApplyShader.cpp:1</a></td><td>157</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__SsaoApplyShader.h.html#L1">render/shaders/SsaoApplyShader.h:1</a></td><td>94</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__SsaoShader.cpp.html#L1">render/shaders/SsaoShader.cpp:1</a></td><td>140</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__SsaoShader.h.html#L1">render/shaders/SsaoShader.h:1</a></td><td>69</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__YarnShader.cpp.html#L1">render/shaders/YarnShader.cpp:1</a></td><td>160</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__shaders__YarnShader.h.html#L1">render/shaders/YarnShader.h:1</a></td><td>63</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/render__YarnDrawable.h.html#L1">render/YarnDrawable.h:1</a></td><td>72</td><td>화면 렌더링·셰이더 연결</td></tr><tr><td><a href="source/utils__debug_includes.h.html#L1">utils/debug_includes.h:1</a></td><td>9</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/utils__debug_logging.cpp.html#L1">utils/debug_logging.cpp:1</a></td><td>65</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/utils__debug_logging.h.html#L1">utils/debug_logging.h:1</a></td><td>114</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/utils__debug_macros.h.html#L1">utils/debug_macros.h:1</a></td><td>6</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/utils__debug_singleton.h.html#L1">utils/debug_singleton.h:1</a></td><td>97</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/utils__debug_timer.h.html#L1">utils/debug_timer.h:1</a></td><td>138</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/utils__threadutils.h.html#L1">utils/threadutils.h:1</a></td><td>190</td><td>로그·시간·CPU 스레드 보조</td></tr><tr><td><a href="source/VectorBuffer.h.html#L1">VectorBuffer.h:1</a></td><td>127</td><td>CPU 배열과 GPU 버퍼</td></tr><tr><td><a href="source/yarns__Grid.cpp.html#L1">yarns/Grid.cpp:1</a></td><td>214</td><td>UV 공간 타일링</td></tr><tr><td><a href="source/yarns__Grid.h.html#L1">yarns/Grid.h:1</a></td><td>65</td><td>UV 공간 타일링</td></tr><tr><td><a href="source/yarns__Model.cpp.html#L1">yarns/Model.cpp:1</a></td><td>185</td><td>사전 계산된 변형 모델</td></tr><tr><td><a href="source/yarns__Model.h.html#L1">yarns/Model.h:1</a></td><td>76</td><td>사전 계산된 변형 모델</td></tr><tr><td><a href="source/yarns__Model4D.h.html#L1">yarns/Model4D.h:1</a></td><td>293</td><td>관련 데이터·지원 코드</td></tr><tr><td><a href="source/yarns__PeriodicYarnPattern.cpp.html#L1">yarns/PeriodicYarnPattern.cpp:1</a></td><td>184</td><td>주기적 실 패턴</td></tr><tr><td><a href="source/yarns__PeriodicYarnPattern.h.html#L1">yarns/PeriodicYarnPattern.h:1</a></td><td>37</td><td>주기적 실 패턴</td></tr><tr><td><a href="source/yarns__shaders__DeformShader.cpp.html#L1">yarns/shaders/DeformShader.cpp:1</a></td><td>61</td><td>GPU 계산 셰이더의 C++ 연결</td></tr><tr><td><a href="source/yarns__shaders__DeformShader.h.html#L1">yarns/shaders/DeformShader.h:1</a></td><td>40</td><td>GPU 계산 셰이더의 C++ 연결</td></tr><tr><td><a href="source/yarns__shaders__ShaderSettings.h.html#L1">yarns/shaders/ShaderSettings.h:1</a></td><td>11</td><td>GPU 계산 셰이더의 C++ 연결</td></tr><tr><td><a href="source/yarns__shaders__ShellMapShader.cpp.html#L1">yarns/shaders/ShellMapShader.cpp:1</a></td><td>66</td><td>GPU 계산 셰이더의 C++ 연결</td></tr><tr><td><a href="source/yarns__shaders__ShellMapShader.h.html#L1">yarns/shaders/ShellMapShader.h:1</a></td><td>40</td><td>GPU 계산 셰이더의 C++ 연결</td></tr><tr><td><a href="source/yarns__YarnMapper.cpp.html#L1">yarns/YarnMapper.cpp:1</a></td><td>906</td><td>베이스 메시에서 실 좌표 계산</td></tr><tr><td><a href="source/yarns__YarnMapper.h.html#L1">yarns/YarnMapper.h:1</a></td><td>117</td><td>베이스 메시에서 실 좌표 계산</td></tr><tr><td><a href="source/yarns__YarnSoup.cpp.html#L1">yarns/YarnSoup.cpp:1</a></td><td>382</td><td>여러 실 가닥 데이터</td></tr><tr><td><a href="source/yarns__YarnSoup.h.html#L1">yarns/YarnSoup.h:1</a></td><td>106</td><td>여러 실 가닥 데이터</td></tr></table><h3>이번 흐름에 연결되는 외부 라이브러리 원문</h3><table><tr><th>파일</th><th>줄 수</th></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__Simulation__TimeStepController.cpp.html#L1">dependencies/PositionBasedDynamics/Simulation/TimeStepController.cpp:1</a></td><td>343</td></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__Simulation__SimulationModel.cpp.html#L1">dependencies/PositionBasedDynamics/Simulation/SimulationModel.cpp:1</a></td><td>767</td></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__Simulation__Constraints.cpp.html#L1">dependencies/PositionBasedDynamics/Simulation/Constraints.cpp:1</a></td><td>2437</td></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__Simulation__CubicSDFCollisionDetection.cpp.html#L1">dependencies/PositionBasedDynamics/Simulation/CubicSDFCollisionDetection.cpp:1</a></td><td>98</td></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__TimeIntegration.cpp.html#L1">dependencies/PositionBasedDynamics/PositionBasedDynamics/TimeIntegration.cpp:1</a></td><td>96</td></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__PositionBasedDynamics__PositionBasedDynamics.cpp.html#L1">dependencies/PositionBasedDynamics/PositionBasedDynamics/PositionBasedDynamics.cpp:1</a></td><td>1362</td></tr><tr><td><a href="source/dependencies__PositionBasedDynamics__Simulation__ParticleData.h.html#L1">dependencies/PositionBasedDynamics/Simulation/ParticleData.h:1</a></td><td>534</td></tr></table></section></main></html>

@@ -1,0 +1,139 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>utils/debug_timer.h</h1><p>구간별 시간과 이동 평균을 측정한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #ifndef __DEBUG_TIMER__H__</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #define __DEBUG_TIMER__H__</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;chrono&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;deque&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;string&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> #include &lt;unordered_map&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a> #include &lt;vector&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> </span>
+<span class="line" id="L10"><a href="#L10">  10</a> typedef std::chrono::microseconds microseconds;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> typedef std::chrono::milliseconds milliseconds;</span>
+<span class="line" id="L12"><a href="#L12">  12</a> typedef std::chrono::seconds seconds;</span>
+<span class="line" id="L13"><a href="#L13">  13</a> </span>
+<span class="line" id="L14"><a href="#L14">  14</a> namespace Debug {</span>
+<span class="line" id="L15"><a href="#L15">  15</a> class Timer {</span>
+<span class="line" id="L16"><a href="#L16">  16</a>   using TimePoint = std::chrono::high_resolution_clock::time_point;</span>
+<span class="line" id="L17"><a href="#L17">  17</a> </span>
+<span class="line" id="L18"><a href="#L18">  18</a>  public:</span>
+<span class="line" id="L19"><a href="#L19">  19</a>   Timer() {</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     tick();</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     _tock();</span>
+<span class="line" id="L22"><a href="#L22">  22</a>   }</span>
+<span class="line" id="L23"><a href="#L23">  23</a>   ~Timer() {}</span>
+<span class="line" id="L24"><a href="#L24">  24</a> </span>
+<span class="line" id="L25"><a href="#L25">  25</a>   // set t_prev to now</span>
+<span class="line" id="L26"><a href="#L26">  26</a>   void tick() { t_prev = std::chrono::high_resolution_clock::now(); }</span>
+<span class="line" id="L27"><a href="#L27">  27</a> </span>
+<span class="line" id="L28"><a href="#L28">  28</a>   // advance time and return duration</span>
+<span class="line" id="L29"><a href="#L29">  29</a>   template &lt;typename T = std::chrono::seconds&gt;</span>
+<span class="line" id="L30"><a href="#L30">  30</a>   auto tock() {</span>
+<span class="line" id="L31"><a href="#L31">  31</a>     _tock();</span>
+<span class="line" id="L32"><a href="#L32">  32</a>     return std::chrono::duration_cast&lt;T&gt;(dt).count();</span>
+<span class="line" id="L33"><a href="#L33">  33</a>   }</span>
+<span class="line" id="L34"><a href="#L34">  34</a> </span>
+<span class="line" id="L35"><a href="#L35">  35</a>  private:</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   TimePoint t_prev;</span>
+<span class="line" id="L37"><a href="#L37">  37</a>   std::chrono::duration&lt;double&gt; dt;  // defaults to duration in seconds</span>
+<span class="line" id="L38"><a href="#L38">  38</a> </span>
+<span class="line" id="L39"><a href="#L39">  39</a>   // compute duration and set t_prev to now</span>
+<span class="line" id="L40"><a href="#L40">  40</a>   void _tock() {</span>
+<span class="line" id="L41"><a href="#L41">  41</a>     TimePoint t = std::chrono::high_resolution_clock::now();</span>
+<span class="line" id="L42"><a href="#L42">  42</a>     dt = std::chrono::duration_cast&lt;std::chrono::duration&lt;double&gt;&gt;(t - t_prev);</span>
+<span class="line" id="L43"><a href="#L43">  43</a>     t_prev = t;</span>
+<span class="line" id="L44"><a href="#L44">  44</a>   }</span>
+<span class="line" id="L45"><a href="#L45">  45</a> };</span>
+<span class="line" id="L46"><a href="#L46">  46</a> </span>
+<span class="line" id="L47"><a href="#L47">  47</a> template &lt;int N, typename duration_type&gt;</span>
+<span class="line" id="L48"><a href="#L48">  48</a> class MovingAverageTimer {</span>
+<span class="line" id="L49"><a href="#L49">  49</a>  public:</span>
+<span class="line" id="L50"><a href="#L50">  50</a>   using TimePoint = std::chrono::high_resolution_clock::time_point;</span>
+<span class="line" id="L51"><a href="#L51">  51</a> </span>
+<span class="line" id="L52"><a href="#L52">  52</a>   MovingAverageTimer() {</span>
+<span class="line" id="L53"><a href="#L53">  53</a>     tick();</span>
+<span class="line" id="L54"><a href="#L54">  54</a>     _tock();</span>
+<span class="line" id="L55"><a href="#L55">  55</a>   }</span>
+<span class="line" id="L56"><a href="#L56">  56</a>   ~MovingAverageTimer() {}</span>
+<span class="line" id="L57"><a href="#L57">  57</a> </span>
+<span class="line" id="L58"><a href="#L58">  58</a>   // // explicitly add labeled timer, to enforce order</span>
+<span class="line" id="L59"><a href="#L59">  59</a>   // void declare(const std::string &amp; label) {</span>
+<span class="line" id="L60"><a href="#L60">  60</a>   //   // m_map.try_emplace(label, {});</span>
+<span class="line" id="L61"><a href="#L61">  61</a>   //   auto&amp; entry   = m_map[label];</span>
+<span class="line" id="L62"><a href="#L62">  62</a>   // }</span>
+<span class="line" id="L63"><a href="#L63">  63</a> </span>
+<span class="line" id="L64"><a href="#L64">  64</a>   void tick() { t_prev = std::chrono::high_resolution_clock::now(); }</span>
+<span class="line" id="L65"><a href="#L65">  65</a> </span>
+<span class="line" id="L66"><a href="#L66">  66</a>   void tock(const std::string&amp; label) {</span>
+<span class="line" id="L67"><a href="#L67">  67</a>     int duration = _tock();</span>
+<span class="line" id="L68"><a href="#L68">  68</a>     tockDuration(label, duration);</span>
+<span class="line" id="L69"><a href="#L69">  69</a>   }</span>
+<span class="line" id="L70"><a href="#L70">  70</a> </span>
+<span class="line" id="L71"><a href="#L71">  71</a>   void tockDuration(const std::string&amp; label, int duration) {</span>
+<span class="line" id="L72"><a href="#L72">  72</a>     auto&amp; entry   = m_map[label];</span>
+<span class="line" id="L73"><a href="#L73">  73</a>     auto&amp; A       = entry.value;</span>
+<span class="line" id="L74"><a href="#L74">  74</a>     auto&amp; samples = entry.samples;</span>
+<span class="line" id="L75"><a href="#L75">  75</a> </span>
+<span class="line" id="L76"><a href="#L76">  76</a>     int n = int(samples.size());</span>
+<span class="line" id="L77"><a href="#L77">  77</a>     if (n &lt; N) {</span>
+<span class="line" id="L78"><a href="#L78">  78</a>       A = (A * n + duration) / (n + 1);  // incrementing average</span>
+<span class="line" id="L79"><a href="#L79">  79</a>     } else {</span>
+<span class="line" id="L80"><a href="#L80">  80</a>       A = A + (duration - samples.front()) * invN;  // moving average</span>
+<span class="line" id="L81"><a href="#L81">  81</a>       samples.pop_front();</span>
+<span class="line" id="L82"><a href="#L82">  82</a>     }</span>
+<span class="line" id="L83"><a href="#L83">  83</a>     samples.push_back(duration);</span>
+<span class="line" id="L84"><a href="#L84">  84</a>     tick();  // don&#x27;t count tock execution in next timer usage</span>
+<span class="line" id="L85"><a href="#L85">  85</a>   }</span>
+<span class="line" id="L86"><a href="#L86">  86</a> </span>
+<span class="line" id="L87"><a href="#L87">  87</a>   double getAverage(const std::string&amp; label) const {</span>
+<span class="line" id="L88"><a href="#L88">  88</a>     // double a = 0.0;</span>
+<span class="line" id="L89"><a href="#L89">  89</a>     // for (auto&amp; v : m_map[label].samples) {</span>
+<span class="line" id="L90"><a href="#L90">  90</a>     //   a += v;</span>
+<span class="line" id="L91"><a href="#L91">  91</a>     // }</span>
+<span class="line" id="L92"><a href="#L92">  92</a> </span>
+<span class="line" id="L93"><a href="#L93">  93</a>     auto search = m_map.find(label);</span>
+<span class="line" id="L94"><a href="#L94">  94</a>     if (search != m_map.end()) {</span>
+<span class="line" id="L95"><a href="#L95">  95</a>       return search-&gt;second.value;</span>
+<span class="line" id="L96"><a href="#L96">  96</a>     } else {</span>
+<span class="line" id="L97"><a href="#L97">  97</a>       return -1;</span>
+<span class="line" id="L98"><a href="#L98">  98</a>     }</span>
+<span class="line" id="L99"><a href="#L99">  99</a>     // return m_map[label].value; // non-const lookup</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>   }</span>
+<span class="line" id="L101"><a href="#L101"> 101</a> </span>
+<span class="line" id="L102"><a href="#L102"> 102</a>   std::vector&lt;std::pair&lt;std::string, double&gt;&gt; getAverageList() {</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>     std::vector&lt;std::pair&lt;std::string, double&gt;&gt; pairs;</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>     pairs.reserve(m_map.size());</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>     for (auto kv : m_map) {</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>       pairs.push_back(std::make_pair(kv.first, kv.second.value));</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>     }</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>     return pairs;</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>   }</span>
+<span class="line" id="L110"><a href="#L110"> 110</a> </span>
+<span class="line" id="L111"><a href="#L111"> 111</a>   double getTotal() {</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>     double t = 0;</span>
+<span class="line" id="L113"><a href="#L113"> 113</a>     for (auto kv : m_map) {</span>
+<span class="line" id="L114"><a href="#L114"> 114</a>       t += kv.second.value;</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>     }</span>
+<span class="line" id="L116"><a href="#L116"> 116</a>     return t;</span>
+<span class="line" id="L117"><a href="#L117"> 117</a>   }</span>
+<span class="line" id="L118"><a href="#L118"> 118</a> </span>
+<span class="line" id="L119"><a href="#L119"> 119</a>  private:</span>
+<span class="line" id="L120"><a href="#L120"> 120</a>   struct Average {</span>
+<span class="line" id="L121"><a href="#L121"> 121</a>     double value = 0.0;  // ensure 0 init</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>     std::deque&lt;int&gt; samples;</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>   };</span>
+<span class="line" id="L124"><a href="#L124"> 124</a> </span>
+<span class="line" id="L125"><a href="#L125"> 125</a>   std::unordered_map&lt;std::string, Average&gt; m_map;</span>
+<span class="line" id="L126"><a href="#L126"> 126</a>   constexpr static double invN = 1.0 / N;</span>
+<span class="line" id="L127"><a href="#L127"> 127</a>   TimePoint t_prev;</span>
+<span class="line" id="L128"><a href="#L128"> 128</a>   std::chrono::duration&lt;double&gt; dt;</span>
+<span class="line" id="L129"><a href="#L129"> 129</a> </span>
+<span class="line" id="L130"><a href="#L130"> 130</a>   auto _tock() {</span>
+<span class="line" id="L131"><a href="#L131"> 131</a>     TimePoint t = std::chrono::high_resolution_clock::now();</span>
+<span class="line" id="L132"><a href="#L132"> 132</a>     // auto dt = std::chrono::duration_cast&lt;double&gt;(t - t_prev);</span>
+<span class="line" id="L133"><a href="#L133"> 133</a>     return std::chrono::duration_cast&lt;duration_type&gt;(t - t_prev).count();</span>
+<span class="line" id="L134"><a href="#L134"> 134</a>   }</span>
+<span class="line" id="L135"><a href="#L135"> 135</a> };</span>
+<span class="line" id="L136"><a href="#L136"> 136</a> }  // namespace Debug</span>
+<span class="line" id="L137"><a href="#L137"> 137</a> </span>
+<span class="line" id="L138"><a href="#L138"> 138</a> #endif  // __DEBUG_TIMER__H__</span>
+</pre></html>

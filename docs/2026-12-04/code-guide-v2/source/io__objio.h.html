@@ -1,0 +1,198 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>io/objio.h</h1><p>OBJ의 v/vt/f를 읽어 정점·UV·면으로 변환한다. OBJ의 1 기반 번호와 프로그램의 0 기반 번호 변환을 확인한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #ifndef __OBJIO_H__</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #define __OBJIO_H__</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;assert.h&gt; /* assert */</span>
+<span class="line" id="L5"><a href="#L5">   5</a> </span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;deque&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> #include &lt;fstream&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a> #include &lt;iostream&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> #include &lt;iterator&gt;</span>
+<span class="line" id="L10"><a href="#L10">  10</a> #include &lt;sstream&gt;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> #include &lt;string&gt;</span>
+<span class="line" id="L12"><a href="#L12">  12</a> #include &lt;vector&gt;</span>
+<span class="line" id="L13"><a href="#L13">  13</a> </span>
+<span class="line" id="L14"><a href="#L14">  14</a> #include &quot;../utils/threadutils.h&quot;</span>
+<span class="line" id="L15"><a href="#L15">  15</a> </span>
+<span class="line" id="L16"><a href="#L16">  16</a> int count_words(const std::string &amp;str);</span>
+<span class="line" id="L17"><a href="#L17">  17</a> </span>
+<span class="line" id="L18"><a href="#L18">  18</a> // NOTE: due to circumstances this file contains two version of obj loading</span>
+<span class="line" id="L19"><a href="#L19">  19</a> // one with templates/Eigen matrices, and one with vector&lt;structs&gt;</span>
+<span class="line" id="L20"><a href="#L20">  20</a> // we use the first one in obj2bin.cpp to create binary sequences, and the </span>
+<span class="line" id="L21"><a href="#L21">  21</a> // latter otherwise..</span>
+<span class="line" id="L22"><a href="#L22">  22</a> </span>
+<span class="line" id="L23"><a href="#L23">  23</a> template &lt;typename Mf, typename Mi&gt;</span>
+<span class="line" id="L24"><a href="#L24">  24</a> bool load_obj(const std::string &amp;path, Mf &amp;V, Mi &amp;F, Mf &amp;U, Mi &amp;Fms,</span>
+<span class="line" id="L25"><a href="#L25">  25</a>               bool with_faces, bool with_uvs) {</span>
+<span class="line" id="L26"><a href="#L26">  26</a>   // NOTE: assuming that the obj file contains: v, vt, f</span>
+<span class="line" id="L27"><a href="#L27">  27</a>   //  with f either just v0 v1 v2, or v0/uv0 v1/uv1 v2/uv2</span>
+<span class="line" id="L28"><a href="#L28">  28</a> </span>
+<span class="line" id="L29"><a href="#L29">  29</a>   typedef typename Mf::Scalar scalar_type;</span>
+<span class="line" id="L30"><a href="#L30">  30</a>   typedef typename Mi::Scalar index_type;</span>
+<span class="line" id="L31"><a href="#L31">  31</a> </span>
+<span class="line" id="L32"><a href="#L32">  32</a>   std::fstream ifs(path.c_str(), std::ios::in);</span>
+<span class="line" id="L33"><a href="#L33">  33</a>   if (!ifs) {</span>
+<span class="line" id="L34"><a href="#L34">  34</a>     std::cerr &lt;&lt; &quot;Error: failed to open file &quot; &lt;&lt; path &lt;&lt; &quot;\n&quot;;</span>
+<span class="line" id="L35"><a href="#L35">  35</a>     return false;</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   }</span>
+<span class="line" id="L37"><a href="#L37">  37</a> </span>
+<span class="line" id="L38"><a href="#L38">  38</a>   std::deque&lt;std::string&gt; str_f;</span>
+<span class="line" id="L39"><a href="#L39">  39</a>   std::deque&lt;std::string&gt; str_v;</span>
+<span class="line" id="L40"><a href="#L40">  40</a>   std::deque&lt;std::string&gt; str_vt;</span>
+<span class="line" id="L41"><a href="#L41">  41</a> </span>
+<span class="line" id="L42"><a href="#L42">  42</a>   // TODO maybe go through file once to get number of verts/faces and reserve</span>
+<span class="line" id="L43"><a href="#L43">  43</a>   // the str things. if going through file twice and resetting the ifs is faster</span>
+<span class="line" id="L44"><a href="#L44">  44</a>   // than constantly reallocating the strings this should help.</span>
+<span class="line" id="L45"><a href="#L45">  45</a> </span>
+<span class="line" id="L46"><a href="#L46">  46</a>   std::string line, kw;</span>
+<span class="line" id="L47"><a href="#L47">  47</a>   while (std::getline(ifs, line)) {</span>
+<span class="line" id="L48"><a href="#L48">  48</a>     if (line.empty())</span>
+<span class="line" id="L49"><a href="#L49">  49</a>       continue;</span>
+<span class="line" id="L50"><a href="#L50">  50</a> </span>
+<span class="line" id="L51"><a href="#L51">  51</a>     std::stringstream linestream(line);</span>
+<span class="line" id="L52"><a href="#L52">  52</a>     linestream &gt;&gt; kw;</span>
+<span class="line" id="L53"><a href="#L53">  53</a> </span>
+<span class="line" id="L54"><a href="#L54">  54</a>     if (kw == &quot;v&quot;) {</span>
+<span class="line" id="L55"><a href="#L55">  55</a>       str_v.push_back(line);</span>
+<span class="line" id="L56"><a href="#L56">  56</a>     }</span>
+<span class="line" id="L57"><a href="#L57">  57</a>     if (kw == &quot;vt&quot; &amp;&amp; with_uvs) {</span>
+<span class="line" id="L58"><a href="#L58">  58</a>       str_vt.push_back(line);</span>
+<span class="line" id="L59"><a href="#L59">  59</a>     }</span>
+<span class="line" id="L60"><a href="#L60">  60</a>     if (kw == &quot;f&quot; &amp;&amp; with_faces) {</span>
+<span class="line" id="L61"><a href="#L61">  61</a>       str_f.push_back(line);</span>
+<span class="line" id="L62"><a href="#L62">  62</a>     }</span>
+<span class="line" id="L63"><a href="#L63">  63</a>   }</span>
+<span class="line" id="L64"><a href="#L64">  64</a> </span>
+<span class="line" id="L65"><a href="#L65">  65</a>   {</span>
+<span class="line" id="L66"><a href="#L66">  66</a>     V.resize(str_v.size(), 3);</span>
+<span class="line" id="L67"><a href="#L67">  67</a>     threadutils::parallel_for(size_t(0), str_v.size(), [&amp;](size_t i) {</span>
+<span class="line" id="L68"><a href="#L68">  68</a>       std::string kw;</span>
+<span class="line" id="L69"><a href="#L69">  69</a>       std::stringstream linestream(str_v[i]);</span>
+<span class="line" id="L70"><a href="#L70">  70</a>       linestream &gt;&gt; kw &gt;&gt; V(i, 0) &gt;&gt; V(i, 1) &gt;&gt; V(i, 2);</span>
+<span class="line" id="L71"><a href="#L71">  71</a>     });</span>
+<span class="line" id="L72"><a href="#L72">  72</a>   }</span>
+<span class="line" id="L73"><a href="#L73">  73</a>   if (with_uvs) {</span>
+<span class="line" id="L74"><a href="#L74">  74</a>     U.resize(str_vt.size(), 2);</span>
+<span class="line" id="L75"><a href="#L75">  75</a>     threadutils::parallel_for(size_t(0), str_vt.size(), [&amp;](size_t i) {</span>
+<span class="line" id="L76"><a href="#L76">  76</a>       std::string kw;</span>
+<span class="line" id="L77"><a href="#L77">  77</a>       std::stringstream linestream(str_vt[i]);</span>
+<span class="line" id="L78"><a href="#L78">  78</a>       linestream &gt;&gt; kw &gt;&gt; U(i, 0) &gt;&gt; U(i, 1);</span>
+<span class="line" id="L79"><a href="#L79">  79</a>     });</span>
+<span class="line" id="L80"><a href="#L80">  80</a>   }</span>
+<span class="line" id="L81"><a href="#L81">  81</a> </span>
+<span class="line" id="L82"><a href="#L82">  82</a>   if (with_faces) {</span>
+<span class="line" id="L83"><a href="#L83">  83</a>     // serial because of potential quad triangulation</span>
+<span class="line" id="L84"><a href="#L84">  84</a>     std::vector&lt;std::vector&lt;index_type&gt;&gt; tmp_f;</span>
+<span class="line" id="L85"><a href="#L85">  85</a>     tmp_f.reserve(str_f.size());</span>
+<span class="line" id="L86"><a href="#L86">  86</a> </span>
+<span class="line" id="L87"><a href="#L87">  87</a>     for (size_t i = 0; i &lt; str_f.size(); ++i) {</span>
+<span class="line" id="L88"><a href="#L88">  88</a>       std::string kw, w;</span>
+<span class="line" id="L89"><a href="#L89">  89</a>       std::stringstream linestream(str_f[i]);</span>
+<span class="line" id="L90"><a href="#L90">  90</a>       int N = count_words(str_f[i]) - 1;  // number of vertices in primitive</span>
+<span class="line" id="L91"><a href="#L91">  91</a>       assert((N == 3 || N == 4) &amp;&amp; &quot;OBJ: expecting triangles or quads&quot;);</span>
+<span class="line" id="L92"><a href="#L92">  92</a> </span>
+<span class="line" id="L93"><a href="#L93">  93</a>       linestream &gt;&gt; kw;</span>
+<span class="line" id="L94"><a href="#L94">  94</a>       std::vector&lt;index_type&gt; ixs_ms(N), ixs_ws(N);</span>
+<span class="line" id="L95"><a href="#L95">  95</a>       size_t j = 0;</span>
+<span class="line" id="L96"><a href="#L96">  96</a>       while (linestream &gt;&gt; w) {</span>
+<span class="line" id="L97"><a href="#L97">  97</a>         std::stringstream wstream(w);</span>
+<span class="line" id="L98"><a href="#L98">  98</a>         index_type msix, wsix;</span>
+<span class="line" id="L99"><a href="#L99">  99</a>         char c;</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>         wstream &gt;&gt; wsix &gt;&gt; c &gt;&gt; msix;</span>
+<span class="line" id="L101"><a href="#L101"> 101</a>         if (wstream.fail()) {  // couldn&#x27;t read format &#x27;ws/ms&#x27;. trying instead</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>                                // just &#x27;ws&#x27;, ie only one set of face indices /</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>                                // no seam vertices</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>           wstream.clear();</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>           wstream.str(w);</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>           wstream &gt;&gt; wsix;</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>           msix = wsix;</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>           assert(!wstream.fail() &amp;&amp;</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>                  std::string(&quot;OBJ: Couldn&#x27;t read face indices: &#x27;&quot; + line + &quot;&#x27;&quot;)</span>
+<span class="line" id="L110"><a href="#L110"> 110</a>                      .c_str());</span>
+<span class="line" id="L111"><a href="#L111"> 111</a>         }</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>         ixs_ms[j] = msix - 1;  // NOTE: obj files are 1-indexed</span>
+<span class="line" id="L113"><a href="#L113"> 113</a>         ixs_ws[j] = wsix - 1;</span>
+<span class="line" id="L114"><a href="#L114"> 114</a>         ++j;</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>       }</span>
+<span class="line" id="L116"><a href="#L116"> 116</a> </span>
+<span class="line" id="L117"><a href="#L117"> 117</a>       // push back triangulated</span>
+<span class="line" id="L118"><a href="#L118"> 118</a>       if (N == 3) {</span>
+<span class="line" id="L119"><a href="#L119"> 119</a>         tmp_f.push_back(</span>
+<span class="line" id="L120"><a href="#L120"> 120</a>             {ixs_ms[0], ixs_ms[1], ixs_ms[2], ixs_ws[0], ixs_ws[1], ixs_ws[2]});</span>
+<span class="line" id="L121"><a href="#L121"> 121</a>       } else if (N == 4) {</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>         Mf &amp;X =</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>             (U.size() &gt; 0) ? U : V;  // use uvs for triangulation if it exists</span>
+<span class="line" id="L124"><a href="#L124"> 124</a>         auto &amp;ixs          = (U.size() &gt; 0) ? ixs_ms : ixs_ws;</span>
+<span class="line" id="L125"><a href="#L125"> 125</a>         scalar_type diag02 = 0, diag13 = 0;</span>
+<span class="line" id="L126"><a href="#L126"> 126</a>         diag02 = (X.row(ixs[0]) - X.row(ixs[2])).squaredNorm();</span>
+<span class="line" id="L127"><a href="#L127"> 127</a>         diag13 = (X.row(ixs[1]) - X.row(ixs[3])).squaredNorm();</span>
+<span class="line" id="L128"><a href="#L128"> 128</a>         if (diag02 &lt;= diag13) {</span>
+<span class="line" id="L129"><a href="#L129"> 129</a>           tmp_f.push_back({ixs_ms[0], ixs_ms[1], ixs_ms[2], ixs_ws[0],</span>
+<span class="line" id="L130"><a href="#L130"> 130</a>                            ixs_ws[1], ixs_ws[2]});</span>
+<span class="line" id="L131"><a href="#L131"> 131</a>           tmp_f.push_back({ixs_ms[0], ixs_ms[2], ixs_ms[3], ixs_ws[0],</span>
+<span class="line" id="L132"><a href="#L132"> 132</a>                            ixs_ws[2], ixs_ws[3]});</span>
+<span class="line" id="L133"><a href="#L133"> 133</a>         } else {</span>
+<span class="line" id="L134"><a href="#L134"> 134</a>           tmp_f.push_back({ixs_ms[0], ixs_ms[1], ixs_ms[3], ixs_ws[0],</span>
+<span class="line" id="L135"><a href="#L135"> 135</a>                            ixs_ws[1], ixs_ws[3]});</span>
+<span class="line" id="L136"><a href="#L136"> 136</a>           tmp_f.push_back({ixs_ms[1], ixs_ms[2], ixs_ms[3], ixs_ws[1],</span>
+<span class="line" id="L137"><a href="#L137"> 137</a>                            ixs_ws[2], ixs_ws[3]});</span>
+<span class="line" id="L138"><a href="#L138"> 138</a>         }</span>
+<span class="line" id="L139"><a href="#L139"> 139</a>       }</span>
+<span class="line" id="L140"><a href="#L140"> 140</a>     }</span>
+<span class="line" id="L141"><a href="#L141"> 141</a> </span>
+<span class="line" id="L142"><a href="#L142"> 142</a>     F.resize(tmp_f.size(), 3);</span>
+<span class="line" id="L143"><a href="#L143"> 143</a>     if (with_uvs)</span>
+<span class="line" id="L144"><a href="#L144"> 144</a>       Fms.resize(tmp_f.size(), 3);</span>
+<span class="line" id="L145"><a href="#L145"> 145</a> </span>
+<span class="line" id="L146"><a href="#L146"> 146</a>     threadutils::parallel_for(size_t(0), tmp_f.size(), [&amp;](size_t i) {</span>
+<span class="line" id="L147"><a href="#L147"> 147</a>       const auto &amp;frow = tmp_f[i];</span>
+<span class="line" id="L148"><a href="#L148"> 148</a>       F.row(i) &lt;&lt; frow[3], frow[4], frow[5];</span>
+<span class="line" id="L149"><a href="#L149"> 149</a>       if (with_uvs)</span>
+<span class="line" id="L150"><a href="#L150"> 150</a>         Fms.row(i) &lt;&lt; frow[0], frow[1], frow[2];</span>
+<span class="line" id="L151"><a href="#L151"> 151</a>     });</span>
+<span class="line" id="L152"><a href="#L152"> 152</a> </span>
+<span class="line" id="L153"><a href="#L153"> 153</a>   }  // with_faces</span>
+<span class="line" id="L154"><a href="#L154"> 154</a> </span>
+<span class="line" id="L155"><a href="#L155"> 155</a>   return true;</span>
+<span class="line" id="L156"><a href="#L156"> 156</a> }</span>
+<span class="line" id="L157"><a href="#L157"> 157</a> </span>
+<span class="line" id="L158"><a href="#L158"> 158</a> template &lt;typename Mf, typename Mi&gt;</span>
+<span class="line" id="L159"><a href="#L159"> 159</a> bool load_obj(const std::string &amp;path,</span>
+<span class="line" id="L160"><a href="#L160"> 160</a>               Mf &amp;V) {  // only load updated vertex data</span>
+<span class="line" id="L161"><a href="#L161"> 161</a>   Mf U;</span>
+<span class="line" id="L162"><a href="#L162"> 162</a>   Mi F, Fms;</span>
+<span class="line" id="L163"><a href="#L163"> 163</a>   return load_obj(path, V, F, U, Fms, false, false);</span>
+<span class="line" id="L164"><a href="#L164"> 164</a> }</span>
+<span class="line" id="L165"><a href="#L165"> 165</a> </span>
+<span class="line" id="L166"><a href="#L166"> 166</a> template &lt;typename Mf, typename Mi&gt;</span>
+<span class="line" id="L167"><a href="#L167"> 167</a> bool load_obj(const std::string &amp;path, Mf &amp;V,</span>
+<span class="line" id="L168"><a href="#L168"> 168</a>               Mi &amp;F) {  // only load world space data, ignore uvs</span>
+<span class="line" id="L169"><a href="#L169"> 169</a>   Mf U;</span>
+<span class="line" id="L170"><a href="#L170"> 170</a>   Mi Fms;</span>
+<span class="line" id="L171"><a href="#L171"> 171</a>   return load_obj(path, V, F, U, Fms, true, false);</span>
+<span class="line" id="L172"><a href="#L172"> 172</a> }</span>
+<span class="line" id="L173"><a href="#L173"> 173</a> </span>
+<span class="line" id="L174"><a href="#L174"> 174</a> template &lt;typename Mf, typename Mi&gt;</span>
+<span class="line" id="L175"><a href="#L175"> 175</a> bool load_obj(const std::string &amp;path, Mf &amp;V, Mi &amp;F, Mf &amp;U,</span>
+<span class="line" id="L176"><a href="#L176"> 176</a>               Mi &amp;Fms) {  // load full mesh data</span>
+<span class="line" id="L177"><a href="#L177"> 177</a>   return load_obj(path, V, F, U, Fms, true, true);</span>
+<span class="line" id="L178"><a href="#L178"> 178</a> }</span>
+<span class="line" id="L179"><a href="#L179"> 179</a> </span>
+<span class="line" id="L180"><a href="#L180"> 180</a> #include &quot;../mesh/Mesh.h&quot;</span>
+<span class="line" id="L181"><a href="#L181"> 181</a> // NOTE: same as above but now for the vector&lt;struct&gt; data types ...</span>
+<span class="line" id="L182"><a href="#L182"> 182</a> </span>
+<span class="line" id="L183"><a href="#L183"> 183</a> bool load_obj(const std::string &amp;path, std::vector&lt;Mesh::WSVertex&gt; &amp;X,</span>
+<span class="line" id="L184"><a href="#L184"> 184</a>               std::vector&lt;Mesh::Face&gt; &amp;F, std::vector&lt;Mesh::MSVertex&gt; &amp;U,</span>
+<span class="line" id="L185"><a href="#L185"> 185</a>               std::vector&lt;Mesh::Face&gt; &amp;Fms, bool with_faces, bool with_uvs);</span>
+<span class="line" id="L186"><a href="#L186"> 186</a> bool load_obj(const std::string &amp;path, std::vector&lt;Mesh::WSVertex&gt; &amp;X,</span>
+<span class="line" id="L187"><a href="#L187"> 187</a>               std::vector&lt;Mesh::Face&gt; &amp;F, std::vector&lt;Mesh::MSVertex&gt; &amp;U,</span>
+<span class="line" id="L188"><a href="#L188"> 188</a>               std::vector&lt;Mesh::Face&gt; &amp;Fms);</span>
+<span class="line" id="L189"><a href="#L189"> 189</a> bool load_obj(const std::string &amp;path, std::vector&lt;Mesh::WSVertex&gt; &amp;X,</span>
+<span class="line" id="L190"><a href="#L190"> 190</a>               std::vector&lt;Mesh::Face&gt; &amp;F);</span>
+<span class="line" id="L191"><a href="#L191"> 191</a> bool load_obj(const std::string &amp;path, std::vector&lt;Mesh::WSVertex&gt; &amp;X);</span>
+<span class="line" id="L192"><a href="#L192"> 192</a> </span>
+<span class="line" id="L193"><a href="#L193"> 193</a> template &lt;typename Mf, typename Mi&gt;</span>
+<span class="line" id="L194"><a href="#L194"> 194</a> bool load_obj(const std::string &amp;path, Mf &amp;V, Mi &amp;F, Mf &amp;U, Mi &amp;Fms,</span>
+<span class="line" id="L195"><a href="#L195"> 195</a>               bool with_faces, bool with_uvs);</span>
+<span class="line" id="L196"><a href="#L196"> 196</a> </span>
+<span class="line" id="L197"><a href="#L197"> 197</a> #endif  //__OBJIO_H__</span>
+</pre></html>

@@ -1,0 +1,69 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>io/export_fbx.cpp</h1><p>정점·면·UV를 FBX 데이터로 만들어 외부 프로그램으로 내보낸다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #include &quot;export_fbx.h&quot;</span>
+<span class="line" id="L2"><a href="#L2">   2</a> </span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &quot;../utils/threadutils.h&quot;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> </span>
+<span class="line" id="L5"><a href="#L5">   5</a> bool export_fbx(const std::string&amp; filename, const FBXExportData&amp; data) {</span>
+<span class="line" id="L6"><a href="#L6">   6</a>   try {</span>
+<span class="line" id="L7"><a href="#L7">   7</a>     fbx::FBXDocument doc;</span>
+<span class="line" id="L8"><a href="#L8">   8</a>     // reverse engineered from file exported with Blender</span>
+<span class="line" id="L9"><a href="#L9">   9</a>     // doc.Objects.Geometry</span>
+<span class="line" id="L10"><a href="#L10">  10</a>     //        .Vertices</span>
+<span class="line" id="L11"><a href="#L11">  11</a>     //        .PolygonVertexIndex</span>
+<span class="line" id="L12"><a href="#L12">  12</a>     //        .LayerElementNormal (maybe unnecessary bc blender recomputes that</span>
+<span class="line" id="L13"><a href="#L13">  13</a>     //        regardless)</span>
+<span class="line" id="L14"><a href="#L14">  14</a>     //           .Normals (d)</span>
+<span class="line" id="L15"><a href="#L15">  15</a>     //        .LayerElementUV (property: i 0 or 1)</span>
+<span class="line" id="L16"><a href="#L16">  16</a>     //           .UV (d)</span>
+<span class="line" id="L17"><a href="#L17">  17</a>     //           .UVIndex (i)</span>
+<span class="line" id="L18"><a href="#L18">  18</a> </span>
+<span class="line" id="L19"><a href="#L19">  19</a>     // load dummy fbx, having the correct structure for blender</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     std::string dummyfile = &quot;data/dummy.fbx&quot;;</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     doc.read(dummyfile);</span>
+<span class="line" id="L22"><a href="#L22">  22</a> </span>
+<span class="line" id="L23"><a href="#L23">  23</a>     fbx::FBXNode* geometry =</span>
+<span class="line" id="L24"><a href="#L24">  24</a>         doc.getNodeByName(&quot;Objects&quot;)-&gt;getChildByName(&quot;Geometry&quot;);</span>
+<span class="line" id="L25"><a href="#L25">  25</a> </span>
+<span class="line" id="L26"><a href="#L26">  26</a>     // (optionally remove some broken/useless information like edges)</span>
+<span class="line" id="L27"><a href="#L27">  27</a>     geometry-&gt;removeChild(&quot;Edges&quot;);</span>
+<span class="line" id="L28"><a href="#L28">  28</a> </span>
+<span class="line" id="L29"><a href="#L29">  29</a>     auto uvs = geometry-&gt;getChildrenByName(&quot;LayerElementUV&quot;);</span>
+<span class="line" id="L30"><a href="#L30">  30</a> </span>
+<span class="line" id="L31"><a href="#L31">  31</a>     // naive parallel export per property, alternatively could hack fbx library</span>
+<span class="line" id="L32"><a href="#L32">  32</a>     // to set elements in parallel instead</span>
+<span class="line" id="L33"><a href="#L33">  33</a>     threadutils::parallel_for(0, 6, [&amp;](int i) {</span>
+<span class="line" id="L34"><a href="#L34">  34</a>       if (i == 0) {</span>
+<span class="line" id="L35"><a href="#L35">  35</a>         // replace vertices</span>
+<span class="line" id="L36"><a href="#L36">  36</a>         geometry-&gt;getChildByName(&quot;Vertices&quot;)</span>
+<span class="line" id="L37"><a href="#L37">  37</a>             -&gt;overwriteProperty(fbx::FBXProperty(data.vertices));</span>
+<span class="line" id="L38"><a href="#L38">  38</a>       } else if (i == 1) {</span>
+<span class="line" id="L39"><a href="#L39">  39</a>         // replace polygonfaceindices, where each last index of a polygon is</span>
+<span class="line" id="L40"><a href="#L40">  40</a>         // bitwise negated with ~</span>
+<span class="line" id="L41"><a href="#L41">  41</a>         geometry-&gt;getChildByName(&quot;PolygonVertexIndex&quot;)</span>
+<span class="line" id="L42"><a href="#L42">  42</a>             -&gt;overwriteProperty(fbx::FBXProperty(data.faces));</span>
+<span class="line" id="L43"><a href="#L43">  43</a>       } else if (i == 2) {</span>
+<span class="line" id="L44"><a href="#L44">  44</a>         uvs[0]-&gt;getChildByName(&quot;UV&quot;)-&gt;overwriteProperty(</span>
+<span class="line" id="L45"><a href="#L45">  45</a>             fbx::FBXProperty(data.uv0));</span>
+<span class="line" id="L46"><a href="#L46">  46</a>       } else if (i == 3) {</span>
+<span class="line" id="L47"><a href="#L47">  47</a>         uvs[0]-&gt;getChildByName(&quot;UVIndex&quot;)-&gt;overwriteProperty(</span>
+<span class="line" id="L48"><a href="#L48">  48</a>             fbx::FBXProperty(data.uvfaces));</span>
+<span class="line" id="L49"><a href="#L49">  49</a>       } else if (i == 4) {</span>
+<span class="line" id="L50"><a href="#L50">  50</a>         uvs[1]-&gt;getChildByName(&quot;UV&quot;)-&gt;overwriteProperty(</span>
+<span class="line" id="L51"><a href="#L51">  51</a>             fbx::FBXProperty(data.uv1));</span>
+<span class="line" id="L52"><a href="#L52">  52</a>       } else {</span>
+<span class="line" id="L53"><a href="#L53">  53</a>         uvs[1]-&gt;getChildByName(&quot;UVIndex&quot;)-&gt;overwriteProperty(</span>
+<span class="line" id="L54"><a href="#L54">  54</a>             fbx::FBXProperty(data.uvfaces));</span>
+<span class="line" id="L55"><a href="#L55">  55</a>       }</span>
+<span class="line" id="L56"><a href="#L56">  56</a>     });</span>
+<span class="line" id="L57"><a href="#L57">  57</a> </span>
+<span class="line" id="L58"><a href="#L58">  58</a>     // save</span>
+<span class="line" id="L59"><a href="#L59">  59</a>     doc.write(filename);</span>
+<span class="line" id="L60"><a href="#L60">  60</a>     return true;</span>
+<span class="line" id="L61"><a href="#L61">  61</a> </span>
+<span class="line" id="L62"><a href="#L62">  62</a>   } catch (std::string e) {</span>
+<span class="line" id="L63"><a href="#L63">  63</a>     // std::cout &lt;&lt; e &lt;&lt; std::endl;</span>
+<span class="line" id="L64"><a href="#L64">  64</a>     return false;</span>
+<span class="line" id="L65"><a href="#L65">  65</a>   }</span>
+<span class="line" id="L66"><a href="#L66">  66</a> </span>
+<span class="line" id="L67"><a href="#L67">  67</a>   return true;</span>
+<span class="line" id="L68"><a href="#L68">  68</a> }</span>
+</pre></html>

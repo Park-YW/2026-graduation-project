@@ -1,0 +1,19 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>mesh/Trafo.h</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>mesh/Trafo.h</h1><p>2026-12-04 소스 스냅샷 · 18줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#ifndef __TRAFO__H__</span>
+<span class="line" id="L2"><a href="#L2">2</a>#define __TRAFO__H__</span>
+<span class="line" id="L3"><a href="#L3">3</a></span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &quot;../EigenDefinitions.h&quot;</span>
+<span class="line" id="L5"><a href="#L5">5</a></span>
+<span class="line" id="L6"><a href="#L6">6</a>// arcsim-like obstacle transformation struct</span>
+<span class="line" id="L7"><a href="#L7">7</a>struct Trafo {</span>
+<span class="line" id="L8"><a href="#L8">8</a>  Vector4s axis_angle;  // angle, axis</span>
+<span class="line" id="L9"><a href="#L9">9</a>  scalar scale;</span>
+<span class="line" id="L10"><a href="#L10">10</a>  Vector3s translation;</span>
+<span class="line" id="L11"><a href="#L11">11</a>  Trafo() {</span>
+<span class="line" id="L12"><a href="#L12">12</a>    axis_angle &lt;&lt; 0, 0, 0, 1;</span>
+<span class="line" id="L13"><a href="#L13">13</a>    translation.setZero();</span>
+<span class="line" id="L14"><a href="#L14">14</a>    scale = 1;</span>
+<span class="line" id="L15"><a href="#L15">15</a>  }</span>
+<span class="line" id="L16"><a href="#L16">16</a>};</span>
+<span class="line" id="L17"><a href="#L17">17</a></span>
+<span class="line" id="L18"><a href="#L18">18</a>#endif  // __TRAFO__H__</span>
+</pre></main></html>

@@ -1,0 +1,70 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>render/shaders/SsaoShader.h</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>render/shaders/SsaoShader.h</h1><p>2026-12-04 소스 스냅샷 · 69줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#ifndef Magnum_Examples_Ssao_SsaoShader_h</span>
+<span class="line" id="L2"><a href="#L2">2</a>#define Magnum_Examples_Ssao_SsaoShader_h</span>
+<span class="line" id="L3"><a href="#L3">3</a></span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &lt;Corrade/Containers/Array.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">5</a>#include &lt;Magnum/GL/AbstractShaderProgram.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">6</a>#include &lt;Magnum/GL/MultisampleTexture.h&gt;</span>
+<span class="line" id="L7"><a href="#L7">7</a>#include &lt;Magnum/Math/TypeTraits.h&gt;</span>
+<span class="line" id="L8"><a href="#L8">8</a>#include &lt;Magnum/Math/Vector2.h&gt;</span>
+<span class="line" id="L9"><a href="#L9">9</a>#include &lt;Magnum/Shaders/Generic.h&gt;</span>
+<span class="line" id="L10"><a href="#L10">10</a>#include &lt;Magnum/Tags.h&gt;</span>
+<span class="line" id="L11"><a href="#L11">11</a></span>
+<span class="line" id="L12"><a href="#L12">12</a>#include &lt;type_traits&gt;</span>
+<span class="line" id="L13"><a href="#L13">13</a></span>
+<span class="line" id="L14"><a href="#L14">14</a>#include &quot;../render_definitions.h&quot;</span>
+<span class="line" id="L15"><a href="#L15">15</a></span>
+<span class="line" id="L16"><a href="#L16">16</a>// fmod from more up-to-date version of Magnum (than the one in vcpkg)</span>
+<span class="line" id="L17"><a href="#L17">17</a>namespace Magnum {</span>
+<span class="line" id="L18"><a href="#L18">18</a>namespace Math {</span>
+<span class="line" id="L19"><a href="#L19">19</a></span>
+<span class="line" id="L20"><a href="#L20">20</a>template &lt;class T&gt;</span>
+<span class="line" id="L21"><a href="#L21">21</a>inline typename std::enable_if&lt;IsScalar&lt;T&gt;::value, T&gt;::type fmod(T a, T b) {</span>
+<span class="line" id="L22"><a href="#L22">22</a>  return T(std::fmod(UnderlyingTypeOf&lt;T&gt;(a), UnderlyingTypeOf&lt;T&gt;(b)));</span>
+<span class="line" id="L23"><a href="#L23">23</a>}</span>
+<span class="line" id="L24"><a href="#L24">24</a></span>
+<span class="line" id="L25"><a href="#L25">25</a>template &lt;std::size_t size, class T&gt;</span>
+<span class="line" id="L26"><a href="#L26">26</a>inline Vector&lt;size, T&gt; fmod(const Vector&lt;size, T&gt;&amp; a,</span>
+<span class="line" id="L27"><a href="#L27">27</a>                            const Vector&lt;size, T&gt;&amp; b) {</span>
+<span class="line" id="L28"><a href="#L28">28</a>  Vector&lt;size, T&gt; out{Magnum::NoInit};</span>
+<span class="line" id="L29"><a href="#L29">29</a>  for (std::size_t i = 0; i != size; ++i) out[i] = Math::fmod(a[i], b[i]);</span>
+<span class="line" id="L30"><a href="#L30">30</a>  return out;</span>
+<span class="line" id="L31"><a href="#L31">31</a>}</span>
+<span class="line" id="L32"><a href="#L32">32</a>}  // namespace Math</span>
+<span class="line" id="L33"><a href="#L33">33</a>}  // namespace Magnum</span>
+<span class="line" id="L34"><a href="#L34">34</a></span>
+<span class="line" id="L35"><a href="#L35">35</a>namespace Magnum {</span>
+<span class="line" id="L36"><a href="#L36">36</a></span>
+<span class="line" id="L37"><a href="#L37">37</a>class SsaoShader : public GL::AbstractShaderProgram {</span>
+<span class="line" id="L38"><a href="#L38">38</a> public:</span>
+<span class="line" id="L39"><a href="#L39">39</a>  enum {</span>
+<span class="line" id="L40"><a href="#L40">40</a>    AmbientOcclusionOutput = 0,</span>
+<span class="line" id="L41"><a href="#L41">41</a>  };</span>
+<span class="line" id="L42"><a href="#L42">42</a></span>
+<span class="line" id="L43"><a href="#L43">43</a>  explicit SsaoShader(UnsignedInt sampleCount = 64);</span>
+<span class="line" id="L44"><a href="#L44">44</a></span>
+<span class="line" id="L45"><a href="#L45">45</a>  explicit SsaoShader(Magnum::NoCreateT)</span>
+<span class="line" id="L46"><a href="#L46">46</a>      : GL::AbstractShaderProgram{Magnum::NoCreate} {};</span>
+<span class="line" id="L47"><a href="#L47">47</a></span>
+<span class="line" id="L48"><a href="#L48">48</a>#ifdef MSAA</span>
+<span class="line" id="L49"><a href="#L49">49</a>  SsaoShader&amp; bindPositionTexture(GL::MultisampleTexture2D&amp;);</span>
+<span class="line" id="L50"><a href="#L50">50</a>  SsaoShader&amp; bindNormalTexture(GL::MultisampleTexture2D&amp;);</span>
+<span class="line" id="L51"><a href="#L51">51</a>#else</span>
+<span class="line" id="L52"><a href="#L52">52</a>  SsaoShader&amp; bindPositionTexture(GL::Texture2D&amp;);</span>
+<span class="line" id="L53"><a href="#L53">53</a>  SsaoShader&amp; bindNormalTexture(GL::Texture2D&amp;);</span>
+<span class="line" id="L54"><a href="#L54">54</a>#endif</span>
+<span class="line" id="L55"><a href="#L55">55</a></span>
+<span class="line" id="L56"><a href="#L56">56</a>  SsaoShader&amp; bindNoiseTexture(GL::Texture2D&amp;);</span>
+<span class="line" id="L57"><a href="#L57">57</a>  SsaoShader&amp; bindOcclusionTexture(GL::Texture2D&amp;);</span>
+<span class="line" id="L58"><a href="#L58">58</a>  SsaoShader&amp; setProjectionMatrix(Matrix4 const&amp;);</span>
+<span class="line" id="L59"><a href="#L59">59</a>  SsaoShader&amp; setSampleRadius(Float);</span>
+<span class="line" id="L60"><a href="#L60">60</a>  SsaoShader&amp; setBias(Float);</span>
+<span class="line" id="L61"><a href="#L61">61</a></span>
+<span class="line" id="L62"><a href="#L62">62</a> private:</span>
+<span class="line" id="L63"><a href="#L63">63</a>  UnsignedInt _projectionUniform = 0, _biasUniform = 1, _radiusUniform = 2,</span>
+<span class="line" id="L64"><a href="#L64">64</a>              _samplesUniform = 3;</span>
+<span class="line" id="L65"><a href="#L65">65</a>};</span>
+<span class="line" id="L66"><a href="#L66">66</a></span>
+<span class="line" id="L67"><a href="#L67">67</a>}  // namespace Magnum</span>
+<span class="line" id="L68"><a href="#L68">68</a></span>
+<span class="line" id="L69"><a href="#L69">69</a>#endif</span>
+</pre></main></html>

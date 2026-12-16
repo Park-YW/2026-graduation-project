@@ -1,0 +1,37 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>io/framesio.cpp</h1><p>Frame 배열을 이진 형식으로 읽고 쓴다. 파일 재생용 데이터 입출력이다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #include &quot;framesio.h&quot;</span>
+<span class="line" id="L2"><a href="#L2">   2</a> </span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &lt;bitsery/adapter/stream.h&gt;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> </span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;filesystem&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;fstream&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> </span>
+<span class="line" id="L8"><a href="#L8">   8</a> #include &quot;../utils/debug_logging.h&quot;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> </span>
+<span class="line" id="L10"><a href="#L10">  10</a> namespace fs = std::filesystem;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> </span>
+<span class="line" id="L12"><a href="#L12">  12</a> bool deserialize_frames(const std::string&amp; filepath,</span>
+<span class="line" id="L13"><a href="#L13">  13</a>                         std::vector&lt;Frame&gt;&amp; frames) {</span>
+<span class="line" id="L14"><a href="#L14">  14</a>   frames.clear();</span>
+<span class="line" id="L15"><a href="#L15">  15</a> </span>
+<span class="line" id="L16"><a href="#L16">  16</a>   if (!fs::is_regular_file(filepath)) {</span>
+<span class="line" id="L17"><a href="#L17">  17</a>     Debug::error(&quot;Could not load binary file (not a file):&quot;, filepath);</span>
+<span class="line" id="L18"><a href="#L18">  18</a>     return false;</span>
+<span class="line" id="L19"><a href="#L19">  19</a>   }</span>
+<span class="line" id="L20"><a href="#L20">  20</a> </span>
+<span class="line" id="L21"><a href="#L21">  21</a>   std::fstream fstrm(filepath, std::ios::binary | std::ios::in);</span>
+<span class="line" id="L22"><a href="#L22">  22</a>   if (!fstrm.is_open()) {</span>
+<span class="line" id="L23"><a href="#L23">  23</a>     Debug::error(&quot;Could not load binary file (fstream):&quot;, filepath);</span>
+<span class="line" id="L24"><a href="#L24">  24</a>     return false;</span>
+<span class="line" id="L25"><a href="#L25">  25</a>   }</span>
+<span class="line" id="L26"><a href="#L26">  26</a> </span>
+<span class="line" id="L27"><a href="#L27">  27</a>   // first = error code, second = is buffer was successfully read from begin to</span>
+<span class="line" id="L28"><a href="#L28">  28</a>   // the end.</span>
+<span class="line" id="L29"><a href="#L29">  29</a>   auto state =</span>
+<span class="line" id="L30"><a href="#L30">  30</a>       bitsery::quickDeserialization&lt;bitsery::InputStreamAdapter&gt;(fstrm, frames);</span>
+<span class="line" id="L31"><a href="#L31">  31</a>   if (!Debug::msgassert(</span>
+<span class="line" id="L32"><a href="#L32">  32</a>           &quot;Could not deserialize &quot; + filepath,</span>
+<span class="line" id="L33"><a href="#L33">  33</a>           state.first == bitsery::ReaderError::NoError &amp;&amp; state.second))</span>
+<span class="line" id="L34"><a href="#L34">  34</a>     return false;</span>
+<span class="line" id="L35"><a href="#L35">  35</a>   return true;</span>
+<span class="line" id="L36"><a href="#L36">  36</a> }</span>
+</pre></html>

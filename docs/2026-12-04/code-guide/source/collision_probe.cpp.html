@@ -1,0 +1,147 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>collision_probe.cpp</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>collision_probe.cpp</h1><p>2026-12-04 소스 스냅샷 · 146줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>// CPU-only forensic replay. Uses the project&#x27;s original constraint/contact kernels.</span>
+<span class="line" id="L2"><a href="#L2">2</a>// No changes to the GUI executable or to its physics parameters.</span>
+<span class="line" id="L3"><a href="#L3">3</a>#include &lt;Simulation/Simulation.h&gt;</span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &lt;Simulation/SimulationModel.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">5</a>#include &lt;Simulation/TimeStepController.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">6</a>#include &lt;Simulation/TimeManager.h&gt;</span>
+<span class="line" id="L7"><a href="#L7">7</a>#include &lt;Simulation/CubicSDFCollisionDetection.h&gt;</span>
+<span class="line" id="L8"><a href="#L8">8</a>#include &lt;PositionBasedDynamics/TimeIntegration.h&gt;</span>
+<span class="line" id="L9"><a href="#L9">9</a>#include &lt;Discregrid/All&gt;</span>
+<span class="line" id="L10"><a href="#L10">10</a>#include &quot;mesh/PBDConstraints.h&quot;</span>
+<span class="line" id="L11"><a href="#L11">11</a>#include &quot;dependencies/cnpy/cnpy.h&quot;</span>
+<span class="line" id="L12"><a href="#L12">12</a>#include &lt;filesystem&gt;</span>
+<span class="line" id="L13"><a href="#L13">13</a>#include &lt;fstream&gt;</span>
+<span class="line" id="L14"><a href="#L14">14</a>#include &lt;iomanip&gt;</span>
+<span class="line" id="L15"><a href="#L15">15</a>#include &lt;iostream&gt;</span>
+<span class="line" id="L16"><a href="#L16">16</a>#include &lt;set&gt;</span>
+<span class="line" id="L17"><a href="#L17">17</a>#include &lt;Utils/Timing.h&gt;</span>
+<span class="line" id="L18"><a href="#L18">18</a>INIT_LOGGING</span>
+<span class="line" id="L19"><a href="#L19">19</a>INIT_TIMING</span>
+<span class="line" id="L20"><a href="#L20">20</a>using namespace PBD;</span>
+<span class="line" id="L21"><a href="#L21">21</a>namespace fs=std::filesystem;</span>
+<span class="line" id="L22"><a href="#L22">22</a>std::string out;</span>
+<span class="line" id="L23"><a href="#L23">23</a>template&lt;class T&gt; std::vector&lt;T&gt; arr(const std::string&amp; file) {</span>
+<span class="line" id="L24"><a href="#L24">24</a> auto a=cnpy::npy_load(file); const T* p=a.data&lt;T&gt;();return {p,p+a.num_vals};</span>
+<span class="line" id="L25"><a href="#L25">25</a>}</span>
+<span class="line" id="L26"><a href="#L26">26</a>template&lt;class T&gt; void save(const std::string&amp; name,const std::vector&lt;T&gt;&amp; v,size_t width) {</span>
+<span class="line" id="L27"><a href="#L27">27</a> cnpy::npy_save(out+&quot;/&quot;+name+&quot;.npy&quot;,v.data(),{v.size()/width,width},&quot;w&quot;);</span>
+<span class="line" id="L28"><a href="#L28">28</a>}</span>
+<span class="line" id="L29"><a href="#L29">29</a>int main(int argc,char** argv) {</span>
+<span class="line" id="L30"><a href="#L30">30</a> if(argc&lt;2)return 2;out=argv[1];fs::create_directories(out+&quot;/native&quot;);</span>
+<span class="line" id="L31"><a href="#L31">31</a> const std::string input=out+&quot;/snapshot_000001/&quot;;</span>
+<span class="line" id="L32"><a href="#L32">32</a> auto x=arr&lt;float&gt;(input+&quot;mesh_position.npy&quot;), uv=arr&lt;float&gt;(input+&quot;mesh_uv.npy&quot;);</span>
+<span class="line" id="L33"><a href="#L33">33</a> auto faces=arr&lt;unsigned&gt;(input+&quot;mesh_faces.npy&quot;),uf=arr&lt;unsigned&gt;(out+&quot;/mesh_uv_faces.npy&quot;);</span>
+<span class="line" id="L34"><a href="#L34">34</a> auto masses=arr&lt;double&gt;(input+&quot;particle_mass.npy&quot;),vel=arr&lt;double&gt;(input+&quot;particle_velocity.npy&quot;);</span>
+<span class="line" id="L35"><a href="#L35">35</a> auto selected=arr&lt;unsigned&gt;(input+&quot;force_vertices.npy&quot;);</span>
+<span class="line" id="L36"><a href="#L36">36</a> SimulationModel model;model.init();Simulation::getCurrent()-&gt;setModel(&amp;model);</span>
+<span class="line" id="L37"><a href="#L37">37</a> auto* ts=Simulation::getCurrent()-&gt;getTimeStep();</span>
+<span class="line" id="L38"><a href="#L38">38</a> const Real h=0.001f;TimeManager::getCurrent()-&gt;setTimeStepSize(h);</span>
+<span class="line" id="L39"><a href="#L39">39</a> std::vector&lt;Vector3r&gt; points(x.size()/3);</span>
+<span class="line" id="L40"><a href="#L40">40</a> for(size_t i=0;i&lt;points.size();++i)points[i]=Vector3r(x[3*i],x[3*i+1],x[3*i+2]);</span>
+<span class="line" id="L41"><a href="#L41">41</a> TriangleModel::ParticleMesh::UVs uvs;for(size_t i=0;i&lt;uv.size();i+=2)uvs.push_back(Vector2r(uv[i],uv[i+1]));</span>
+<span class="line" id="L42"><a href="#L42">42</a> model.addTriangleModel(points.size(),faces.size()/3,points.data(),faces.data(),uf,uvs);</span>
+<span class="line" id="L43"><a href="#L43">43</a> auto&amp; pd=model.getParticles();</span>
+<span class="line" id="L44"><a href="#L44">44</a> for(unsigned i=0;i&lt;pd.size();++i){pd.setMass(i,Real(masses[i]));pd.getVelocity(i)=Vector3r(vel[3*i],vel[3*i+1],vel[3*i+2]);}</span>
+<span class="line" id="L45"><a href="#L45">45</a> for(size_t i=0;i&lt;uf.size();i+=3){auto* c=new UVStrainTriangleConstraint();</span>
+<span class="line" id="L46"><a href="#L46">46</a>  bool ok=c-&gt;initConstraint(model,uvs[uf[i]],uvs[uf[i+1]],uvs[uf[i+2]]);</span>
+<span class="line" id="L47"><a href="#L47">47</a>  for(int k=0;k&lt;3;++k)c-&gt;m_bodies[k]=faces[i+k];</span>
+<span class="line" id="L48"><a href="#L48">48</a>  if(ok)model.getConstraints().push_back(c);else delete c;</span>
+<span class="line" id="L49"><a href="#L49">49</a> }</span>
+<span class="line" id="L50"><a href="#L50">50</a> auto&amp; mesh=model.getTriangleModels()[0]-&gt;getParticleMesh();</span>
+<span class="line" id="L51"><a href="#L51">51</a> for(auto&amp; e:mesh.getEdges())if(e.m_face[0]!=0xffffffff&amp;&amp;e.m_face[1]!=0xffffffff){</span>
+<span class="line" id="L52"><a href="#L52">52</a>  int a=-1,b=-1;for(int j=0;j&lt;3;++j){auto v=faces[3*e.m_face[0]+j];if(v!=e.m_vert[0]&amp;&amp;v!=e.m_vert[1]){a=v;break;}}</span>
+<span class="line" id="L53"><a href="#L53">53</a>  for(int j=0;j&lt;3;++j){auto v=faces[3*e.m_face[1]+j];if(v!=e.m_vert[0]&amp;&amp;v!=e.m_vert[1]){b=v;break;}}</span>
+<span class="line" id="L54"><a href="#L54">54</a>  if(a&gt;=0&amp;&amp;b&gt;=0)model.addIsometricBendingConstraint(a,b,e.m_vert[0],e.m_vert[1]);</span>
+<span class="line" id="L55"><a href="#L55">55</a> }</span>
+<span class="line" id="L56"><a href="#L56">56</a> model.setValue&lt;Real&gt;(SimulationModel::CLOTH_STIFFNESS_XX,0.1f);</span>
+<span class="line" id="L57"><a href="#L57">57</a> model.setValue&lt;Real&gt;(SimulationModel::CLOTH_STIFFNESS_XY,0.1f);</span>
+<span class="line" id="L58"><a href="#L58">58</a> model.setValue&lt;Real&gt;(SimulationModel::CLOTH_STIFFNESS_YY,0.1f);</span>
+<span class="line" id="L59"><a href="#L59">59</a> model.setValue&lt;Real&gt;(SimulationModel::CLOTH_BENDING_STIFFNESS,0.05f);</span>
+<span class="line" id="L60"><a href="#L60">60</a> model.setContactStiffnessParticleRigidBody(3000.f);</span>
+<span class="line" id="L61"><a href="#L61">61</a> // Build the same static foot and cubic grid as PBDSimulation::loadSDFObstacle.</span>
+<span class="line" id="L62"><a href="#L62">62</a> auto ox=arr&lt;float&gt;(out+&quot;/obstacle_vertices.npy&quot;);auto of=arr&lt;unsigned&gt;(out+&quot;/obstacle_faces.npy&quot;);</span>
+<span class="line" id="L63"><a href="#L63">63</a> Utilities::IndexedFaceMesh om;VertexData vd;om.initMesh(ox.size()/3,of.size()/3*2,of.size()/3);</span>
+<span class="line" id="L64"><a href="#L64">64</a> for(size_t i=0;i&lt;ox.size();i+=3)vd.addVertex(Vector3r(ox[i],ox[i+1],ox[i+2]));</span>
+<span class="line" id="L65"><a href="#L65">65</a> for(size_t i=0;i&lt;of.size();i+=3){int f[3]={int(of[i]),int(of[i+1]),int(of[i+2])};om.addFace(f);}</span>
+<span class="line" id="L66"><a href="#L66">66</a> om.buildNeighbors();om.updateNormals(vd,0);om.updateVertexNormals(vd);</span>
+<span class="line" id="L67"><a href="#L67">67</a> auto* rb=new RigidBody();model.getRigidBodies().push_back(rb);</span>
+<span class="line" id="L68"><a href="#L68">68</a> rb-&gt;initBody(1,Vector3r::Zero(),Quaternionr(1,0,0,0),vd,om,Vector3r::Ones());rb-&gt;setMass(0);</span>
+<span class="line" id="L69"><a href="#L69">69</a> std::vector&lt;double&gt; doubles(ox.begin(),ox.end());</span>
+<span class="line" id="L70"><a href="#L70">70</a> Discregrid::TriangleMesh sm(doubles.data(),of.data(),vd.size(),of.size()/3);Discregrid::MeshDistance md(sm);</span>
+<span class="line" id="L71"><a href="#L71">71</a> Eigen::AlignedBox3d domain;for(auto&amp; p:sm.vertices())domain.extend(p);</span>
+<span class="line" id="L72"><a href="#L72">72</a> auto ext=(domain.max()-domain.min()).eval();std::array&lt;unsigned,3&gt; res;</span>
+<span class="line" id="L73"><a href="#L73">73</a> for(int k=0;k&lt;3;++k)res[k]=unsigned(float(ext[k])*200.f)+1;</span>
+<span class="line" id="L74"><a href="#L74">74</a> domain.max()+=0.01*Eigen::Vector3d::Ones();domain.min()-=0.01*Eigen::Vector3d::Ones();</span>
+<span class="line" id="L75"><a href="#L75">75</a> auto grid=std::make_shared&lt;CubicSDFCollisionDetection::Grid&gt;(domain,res);</span>
+<span class="line" id="L76"><a href="#L76">76</a> grid-&gt;addFunction([&amp;](const Eigen::Vector3d&amp; p){return md.signedDistanceCached(p);},true);</span>
+<span class="line" id="L77"><a href="#L77">77</a> grid-&gt;save(out+&quot;/native/foot.cdf&quot;);</span>
+<span class="line" id="L78"><a href="#L78">78</a> auto sdf=[&amp;](const Vector3r&amp; p){return grid-&gt;interpolate(0,p.cast&lt;double&gt;());};</span>
+<span class="line" id="L79"><a href="#L79">79</a> if(argc==4&amp;&amp;std::string(argv[2])==&quot;--evaluate&quot;){</span>
+<span class="line" id="L80"><a href="#L80">80</a>  auto q=arr&lt;float&gt;(argv[3]);std::vector&lt;double&gt;d;</span>
+<span class="line" id="L81"><a href="#L81">81</a>  for(size_t i=0;i&lt;q.size();i+=3)d.push_back(sdf(Vector3r(q[i],q[i+1],q[i+2])));</span>
+<span class="line" id="L82"><a href="#L82">82</a>  cnpy::npy_save(std::string(argv[3])+&quot;.sdf.npy&quot;,d.data(),{d.size()},&quot;w&quot;);return 0;</span>
+<span class="line" id="L83"><a href="#L83">83</a> }</span>
+<span class="line" id="L84"><a href="#L84">84</a> CubicSDFCollisionDetection cd;cd.setTolerance(.005f);ts-&gt;setCollisionDetection(model,&amp;cd);</span>
+<span class="line" id="L85"><a href="#L85">85</a> auto* vertices=rb-&gt;getGeometry().getVertexDataLocal().getVertices();</span>
+<span class="line" id="L86"><a href="#L86">86</a> cd.addCubicSDFCollisionObject(0,CollisionDetection::CollisionObject::RigidBodyCollisionObjectType,vertices-&gt;data(),vertices-&gt;size(),grid,Vector3r::Ones(),true,false);</span>
+<span class="line" id="L87"><a href="#L87">87</a> auto* tm=model.getTriangleModels()[0];tm-&gt;setFrictionCoeff(.1f);tm-&gt;setRestitutionCoeff(.05f);</span>
+<span class="line" id="L88"><a href="#L88">88</a> cd.addCollisionObjectWithoutGeometry(0,CollisionDetection::CollisionObject::TriangleModelCollisionObjectType,&amp;pd.getPosition(0),pd.size(),true);</span>
+<span class="line" id="L89"><a href="#L89">89</a> auto snapshot=[&amp;](const std::string&amp; name){std::vector&lt;Real&gt;p,v;std::vector&lt;double&gt;d;</span>
+<span class="line" id="L90"><a href="#L90">90</a>  for(unsigned i=0;i&lt;pd.size();++i){for(int k=0;k&lt;3;++k){p.push_back(pd.getPosition(i)[k]);v.push_back(pd.getVelocity(i)[k]);}d.push_back(sdf(pd.getPosition(i)));}</span>
+<span class="line" id="L91"><a href="#L91">91</a>  save(&quot;native/&quot;+name+&quot;_position&quot;,p,3);save(&quot;native/&quot;+name+&quot;_velocity&quot;,v,3);save(&quot;native/&quot;+name+&quot;_sdf&quot;,d,1);</span>
+<span class="line" id="L92"><a href="#L92">92</a> };</span>
+<span class="line" id="L93"><a href="#L93">93</a> model.initConstraintGroups();auto&amp; cs=model.getConstraints();auto&amp; groups=model.getConstraintGroups();</span>
+<span class="line" id="L94"><a href="#L94">94</a> std::ofstream defs(out+&quot;/native/constraints.csv&quot;);defs&lt;&lt;std::setprecision(10)&lt;&lt;&quot;id,group,type,v0,v1,v2,v3&quot;;for(int k=0;k&lt;16;++k)defs&lt;&lt;&quot;,a&quot;&lt;&lt;k;defs&lt;&lt;&quot;\n&quot;;</span>
+<span class="line" id="L95"><a href="#L95">95</a> for(size_t g=0;g&lt;groups.size();++g){std::set&lt;unsigned&gt;used;</span>
+<span class="line" id="L96"><a href="#L96">96</a>  for(auto ci:groups[g]){auto* c=cs[ci];for(unsigned j=0;j&lt;c-&gt;m_numberOfBodies;++j)if(!used.insert(c-&gt;m_bodies[j]).second)throw std::runtime_error(&quot;group shares vertex&quot;);</span>
+<span class="line" id="L97"><a href="#L97">97</a>   auto* strain=dynamic_cast&lt;UVStrainTriangleConstraint*&gt;(c);auto* bend=dynamic_cast&lt;IsometricBendingConstraint*&gt;(c);</span>
+<span class="line" id="L98"><a href="#L98">98</a>   if(!strain&amp;&amp;!bend)throw std::runtime_error(&quot;unsupported constraint&quot;);</span>
+<span class="line" id="L99"><a href="#L99">99</a>   defs&lt;&lt;ci&lt;&lt;&quot;,&quot;&lt;&lt;g&lt;&lt;&quot;,&quot;&lt;&lt;(strain?&quot;strain&quot;:&quot;bend&quot;);for(int k=0;k&lt;4;++k)defs&lt;&lt;&quot;,&quot;&lt;&lt;(k&lt;int(c-&gt;m_numberOfBodies)?int(c-&gt;m_bodies[k]):-1);</span>
+<span class="line" id="L100"><a href="#L100">100</a>   for(int k=0;k&lt;16;++k)defs&lt;&lt;&quot;,&quot;&lt;&lt;(strain?(k&lt;4?strain-&gt;m_invRestMat(k/2,k%2):0):bend-&gt;m_Q(k/4,k%4));defs&lt;&lt;&quot;\n&quot;;</span>
+<span class="line" id="L101"><a href="#L101">101</a>  }</span>
+<span class="line" id="L102"><a href="#L102">102</a> }defs.close();</span>
+<span class="line" id="L103"><a href="#L103">103</a> std::ofstream events(out+&quot;/native/crossings.csv&quot;),watch(out+&quot;/native/watched.csv&quot;),transitions(out+&quot;/native/transitions.csv&quot;);</span>
+<span class="line" id="L104"><a href="#L104">104</a> transitions&lt;&lt;std::setprecision(17)&lt;&lt;&quot;iteration0,group0,constraint0,type,vertex0,direction,before_sdf_m,after_sdf_m\n&quot;;</span>
+<span class="line" id="L105"><a href="#L105">105</a> events&lt;&lt;std::setprecision(17)&lt;&lt;&quot;iteration0,group0,constraint0,type,vertex0,before_sdf_m,after_sdf_m,before_x,before_y,before_z,after_x,after_y,after_z\n&quot;;</span>
+<span class="line" id="L106"><a href="#L106">106</a> watch&lt;&lt;std::setprecision(17)&lt;&lt;&quot;iteration0,group0,vertex0,x_m,y_m,z_m,sdf_m\n&quot;;</span>
+<span class="line" id="L107"><a href="#L107">107</a> snapshot(&quot;initial&quot;);</span>
+<span class="line" id="L108"><a href="#L108">108</a> Real force=3.32399988f;Vector3r applied(force*3,force*.5f,0);Real factor=1.f/selected.size();</span>
+<span class="line" id="L109"><a href="#L109">109</a> for(auto i:selected)pd.getVelocity(i)+=factor*pd.getInvMass(i)*h*applied;</span>
+<span class="line" id="L110"><a href="#L110">110</a> snapshot(&quot;forced&quot;);</span>
+<span class="line" id="L111"><a href="#L111">111</a> for(unsigned i=0;i&lt;pd.size();++i){pd.getOldPosition(i)=pd.getPosition(i);TimeIntegration::semiImplicitEuler(h,pd.getMass(i),pd.getPosition(i),pd.getVelocity(i),Vector3r(0,-25,0));}</span>
+<span class="line" id="L112"><a href="#L112">112</a> snapshot(&quot;predicted&quot;);</span>
+<span class="line" id="L113"><a href="#L113">113</a> for(auto* c:cs)c-&gt;initConstraintBeforeProjection(model);</span>
+<span class="line" id="L114"><a href="#L114">114</a> size_t crossingCount=0;</span>
+<span class="line" id="L115"><a href="#L115">115</a> for(unsigned it=0;it&lt;25;++it){for(size_t g=0;g&lt;groups.size();++g){</span>
+<span class="line" id="L116"><a href="#L116">116</a>  for(auto ci:groups[g]){auto* c=cs[ci];Vector3r before[4];double d[4];</span>
+<span class="line" id="L117"><a href="#L117">117</a>   for(unsigned j=0;j&lt;c-&gt;m_numberOfBodies;++j){before[j]=pd.getPosition(c-&gt;m_bodies[j]);d[j]=sdf(before[j]);}</span>
+<span class="line" id="L118"><a href="#L118">118</a>   c-&gt;updateConstraint(model);c-&gt;solvePositionConstraint(model,it);</span>
+<span class="line" id="L119"><a href="#L119">119</a>   for(unsigned j=0;j&lt;c-&gt;m_numberOfBodies;++j){auto vi=c-&gt;m_bodies[j];auto p=pd.getPosition(vi);double after=sdf(p);</span>
+<span class="line" id="L120"><a href="#L120">120</a>    if(d[j]&lt;1e100&amp;&amp;after&lt;1e100&amp;&amp;((d[j]&lt;0)!=(after&lt;0)))transitions&lt;&lt;it&lt;&lt;&quot;,&quot;&lt;&lt;g&lt;&lt;&quot;,&quot;&lt;&lt;ci&lt;&lt;&quot;,&quot;&lt;&lt;(dynamic_cast&lt;UVStrainTriangleConstraint*&gt;(c)?&quot;strain&quot;:&quot;bend&quot;)&lt;&lt;&quot;,&quot;&lt;&lt;vi&lt;&lt;&quot;,&quot;&lt;&lt;(after&lt;0?&quot;enter&quot;:&quot;exit&quot;)&lt;&lt;&quot;,&quot;&lt;&lt;d[j]&lt;&lt;&quot;,&quot;&lt;&lt;after&lt;&lt;&quot;\n&quot;;</span>
+<span class="line" id="L121"><a href="#L121">121</a>    if(d[j]&gt;=0&amp;&amp;d[j]&lt;1e100&amp;&amp;after&lt;0){++crossingCount;</span>
+<span class="line" id="L122"><a href="#L122">122</a>     if(crossingCount==1){Vector3r afterAll[4];for(unsigned k=0;k&lt;c-&gt;m_numberOfBodies;++k){afterAll[k]=pd.getPosition(c-&gt;m_bodies[k]);pd.getPosition(c-&gt;m_bodies[k])=before[k];}snapshot(&quot;first_before&quot;);for(unsigned k=0;k&lt;c-&gt;m_numberOfBodies;++k)pd.getPosition(c-&gt;m_bodies[k])=afterAll[k];snapshot(&quot;first_after&quot;);}</span>
+<span class="line" id="L123"><a href="#L123">123</a>     events&lt;&lt;it&lt;&lt;&quot;,&quot;&lt;&lt;g&lt;&lt;&quot;,&quot;&lt;&lt;ci&lt;&lt;&quot;,&quot;&lt;&lt;(dynamic_cast&lt;UVStrainTriangleConstraint*&gt;(c)?&quot;strain&quot;:&quot;bend&quot;)&lt;&lt;&quot;,&quot;&lt;&lt;vi&lt;&lt;&quot;,&quot;&lt;&lt;d[j]&lt;&lt;&quot;,&quot;&lt;&lt;after;</span>
+<span class="line" id="L124"><a href="#L124">124</a>     for(int k=0;k&lt;3;++k)events&lt;&lt;&quot;,&quot;&lt;&lt;before[j][k];for(int k=0;k&lt;3;++k)events&lt;&lt;&quot;,&quot;&lt;&lt;p[k];events&lt;&lt;&quot;\n&quot;;}</span>
+<span class="line" id="L125"><a href="#L125">125</a>   }</span>
+<span class="line" id="L126"><a href="#L126">126</a>  }</span>
+<span class="line" id="L127"><a href="#L127">127</a>  for(unsigned vi:{1298u,1432u,1440u,1460u,1463u}){auto p=pd.getPosition(vi);watch&lt;&lt;it&lt;&lt;&quot;,&quot;&lt;&lt;g&lt;&lt;&quot;,&quot;&lt;&lt;vi&lt;&lt;&quot;,&quot;&lt;&lt;p.x()&lt;&lt;&quot;,&quot;&lt;&lt;p.y()&lt;&lt;&quot;,&quot;&lt;&lt;p.z()&lt;&lt;&quot;,&quot;&lt;&lt;sdf(p)&lt;&lt;&quot;\n&quot;;}</span>
+<span class="line" id="L128"><a href="#L128">128</a> }snapshot(&quot;iteration_&quot;+std::to_string(it));}</span>
+<span class="line" id="L129"><a href="#L129">129</a> snapshot(&quot;projected&quot;);</span>
+<span class="line" id="L130"><a href="#L130">130</a> for(unsigned i=0;i&lt;pd.size();++i)TimeIntegration::velocityUpdateFirstOrder(h,pd.getMass(i),pd.getPosition(i),pd.getOldPosition(i),pd.getVelocity(i));</span>
+<span class="line" id="L131"><a href="#L131">131</a> snapshot(&quot;before_contact&quot;);cd.collisionDetection(model);</span>
+<span class="line" id="L132"><a href="#L132">132</a> std::ofstream contacts(out+&quot;/native/contacts.csv&quot;);contacts&lt;&lt;std::setprecision(10)&lt;&lt;&quot;vertex0,body,stiffness,friction&quot;;for(int k=0;k&lt;15;++k)contacts&lt;&lt;&quot;,c&quot;&lt;&lt;k;contacts&lt;&lt;&quot;\n&quot;;</span>
+<span class="line" id="L133"><a href="#L133">133</a> for(auto&amp; c:model.getParticleRigidBodyContactConstraints()){contacts&lt;&lt;c.m_bodies[0]&lt;&lt;&quot;,&quot;&lt;&lt;c.m_bodies[1]&lt;&lt;&quot;,&quot;&lt;&lt;c.m_stiffness&lt;&lt;&quot;,&quot;&lt;&lt;c.m_frictionCoeff;for(int k=0;k&lt;15;++k)contacts&lt;&lt;&quot;,&quot;&lt;&lt;c.m_constraintInfo(k/5,k%5);contacts&lt;&lt;&quot;\n&quot;;}</span>
+<span class="line" id="L134"><a href="#L134">134</a> for(auto* c:cs)c-&gt;updateConstraint(model);</span>
+<span class="line" id="L135"><a href="#L135">135</a> for(unsigned it=0;it&lt;5;++it){for(auto&amp; group:groups)for(auto ci:group)cs[ci]-&gt;solveVelocityConstraint(model,it);for(auto&amp; c:model.getParticleRigidBodyContactConstraints())c.solveVelocityConstraint(model,it);}</span>
+<span class="line" id="L136"><a href="#L136">136</a> snapshot(&quot;final&quot;);</span>
+<span class="line" id="L137"><a href="#L137">137</a> // Independent orchestration check: the original unmodified TimeStepController.</span>
+<span class="line" id="L138"><a href="#L138">138</a> for(unsigned i=0;i&lt;pd.size();++i){pd.getPosition(i)=points[i];pd.getOldPosition(i)=points[i];pd.getLastPosition(i)=points[i];pd.getVelocity(i)=Vector3r(vel[3*i],vel[3*i+1],vel[3*i+2]);}</span>
+<span class="line" id="L139"><a href="#L139">139</a> for(auto i:selected)pd.getVelocity(i)+=factor*pd.getInvMass(i)*h*applied;</span>
+<span class="line" id="L140"><a href="#L140">140</a> Real gravity[3]={0,-25,0};Simulation::getCurrent()-&gt;setVecValue&lt;Real&gt;(Simulation::GRAVITATION,gravity);</span>
+<span class="line" id="L141"><a href="#L141">141</a> TimeManager::getCurrent()-&gt;setTime(0);ts-&gt;setValue&lt;unsigned int&gt;(TimeStepController::MAX_ITERATIONS,25);</span>
+<span class="line" id="L142"><a href="#L142">142</a> ts-&gt;step(model);snapshot(&quot;original_controller_final&quot;);</span>
+<span class="line" id="L143"><a href="#L143">143</a> std::ofstream info(out+&quot;/native/conditions.json&quot;);info&lt;&lt;&quot;{\&quot;dt\&quot;:0.001,\&quot;force_multiplier\&quot;:3.32399988,\&quot;position_iterations\&quot;:25,\&quot;velocity_iterations\&quot;:5,\&quot;substeps\&quot;:1,\&quot;groups\&quot;:&quot;&lt;&lt;groups.size()&lt;&lt;&quot;,\&quot;constraints\&quot;:&quot;&lt;&lt;cs.size()&lt;&lt;&quot;,\&quot;contacts\&quot;:&quot;&lt;&lt;model.getParticleRigidBodyContactConstraints().size()&lt;&lt;&quot;,\&quot;crossing_events\&quot;:&quot;&lt;&lt;crossingCount&lt;&lt;&quot;,\&quot;sizeof_Real\&quot;:&quot;&lt;&lt;sizeof(Real)&lt;&lt;&quot;,\&quot;group_disjointness_verified\&quot;:true}&quot;;</span>
+<span class="line" id="L144"><a href="#L144">144</a> std::cout&lt;&lt;&quot;probe complete: &quot;&lt;&lt;crossingCount&lt;&lt;&quot; crossings, &quot;&lt;&lt;groups.size()&lt;&lt;&quot; groups&quot;&lt;&lt;std::endl;</span>
+<span class="line" id="L145"><a href="#L145">145</a> return 0;</span>
+<span class="line" id="L146"><a href="#L146">146</a>}</span>
+</pre></main></html>

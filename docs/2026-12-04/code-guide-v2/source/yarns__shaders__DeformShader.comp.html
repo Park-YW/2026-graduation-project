@@ -1,0 +1,239 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>yarns/shaders/DeformShader.comp</h1><p>실 정점의 국소 변형을 계산하는 Compute Shader의 C++ 래퍼다. 버퍼 연결·uniform·dispatch를 담당하고 실제 병렬 수식은 .comp에 있다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> // NOTE: DEFORMSHADER_WRKGRPSIZE defined during compilation</span>
+<span class="line" id="L2"><a href="#L2">   2</a> layout(local_size_x = DEFORMSHADER_WRKGRPSIZE, local_size_y = 1, local_size_z = 1) in;</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a> // input buffer definitions ---------------------------------------------------</span>
+<span class="line" id="L5"><a href="#L5">   5</a> </span>
+<span class="line" id="L6"><a href="#L6">   6</a> struct _XwsVertex</span>
+<span class="line" id="L7"><a href="#L7">   7</a> {</span>
+<span class="line" id="L8"><a href="#L8">   8</a>   float x,y,z,th,tarc,nx,ny,nz,u,v,r;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> };</span>
+<span class="line" id="L10"><a href="#L10">  10</a> layout(std430, binding = 0) /*restrict*/ writeonly buffer _XwsBuffer</span>
+<span class="line" id="L11"><a href="#L11">  11</a> {</span>
+<span class="line" id="L12"><a href="#L12">  12</a>   _XwsVertex data[];</span>
+<span class="line" id="L13"><a href="#L13">  13</a> } buf_Xws;</span>
+<span class="line" id="L14"><a href="#L14">  14</a> </span>
+<span class="line" id="L15"><a href="#L15">  15</a> struct _XmsVertex</span>
+<span class="line" id="L16"><a href="#L16">  16</a> {</span>
+<span class="line" id="L17"><a href="#L17">  17</a>   float u,v,h,th,nx,ny,nz,tarc;</span>
+<span class="line" id="L18"><a href="#L18">  18</a>   uint pix;</span>
+<span class="line" id="L19"><a href="#L19">  19</a> };</span>
+<span class="line" id="L20"><a href="#L20">  20</a> layout(std430, binding = 1) readonly buffer _XmsBuffer</span>
+<span class="line" id="L21"><a href="#L21">  21</a> {</span>
+<span class="line" id="L22"><a href="#L22">  22</a>   _XmsVertex data[];</span>
+<span class="line" id="L23"><a href="#L23">  23</a> } buf_Xms;</span>
+<span class="line" id="L24"><a href="#L24">  24</a> </span>
+<span class="line" id="L25"><a href="#L25">  25</a> struct _bary {</span>
+<span class="line" id="L26"><a href="#L26">  26</a>   float[3] abc;</span>
+<span class="line" id="L27"><a href="#L27">  27</a>   int tri;</span>
+<span class="line" id="L28"><a href="#L28">  28</a> };</span>
+<span class="line" id="L29"><a href="#L29">  29</a> layout(std430, binding = 2) readonly buffer _baryBuffer</span>
+<span class="line" id="L30"><a href="#L30">  30</a> {</span>
+<span class="line" id="L31"><a href="#L31">  31</a>   _bary data[];</span>
+<span class="line" id="L32"><a href="#L32">  32</a> } buf_B0;</span>
+<span class="line" id="L33"><a href="#L33">  33</a> </span>
+<span class="line" id="L34"><a href="#L34">  34</a> layout(std430, binding = 3) readonly buffer _meshSBuffer</span>
+<span class="line" id="L35"><a href="#L35">  35</a> {</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   float[6] data[];</span>
+<span class="line" id="L37"><a href="#L37">  37</a> } buf_meshS;</span>
+<span class="line" id="L38"><a href="#L38">  38</a> </span>
+<span class="line" id="L39"><a href="#L39">  39</a> layout(std430, binding = 4) readonly buffer _meshFmsBuffer</span>
+<span class="line" id="L40"><a href="#L40">  40</a> {</span>
+<span class="line" id="L41"><a href="#L41">  41</a>   uint[3] data[];</span>
+<span class="line" id="L42"><a href="#L42">  42</a> } buf_meshFms;</span>
+<span class="line" id="L43"><a href="#L43">  43</a> </span>
+<span class="line" id="L44"><a href="#L44">  44</a> #define AXES_MAX_LENGTH 32</span>
+<span class="line" id="L45"><a href="#L45">  45</a> layout(std430, binding = 5) readonly buffer _texAxesBuffer</span>
+<span class="line" id="L46"><a href="#L46">  46</a> {</span>
+<span class="line" id="L47"><a href="#L47">  47</a>   int lenSX;</span>
+<span class="line" id="L48"><a href="#L48">  48</a>   int lenSA;</span>
+<span class="line" id="L49"><a href="#L49">  49</a>   int lenSY;</span>
+<span class="line" id="L50"><a href="#L50">  50</a>   float[AXES_MAX_LENGTH] SX;</span>
+<span class="line" id="L51"><a href="#L51">  51</a>   float[AXES_MAX_LENGTH] SA;</span>
+<span class="line" id="L52"><a href="#L52">  52</a>   float[AXES_MAX_LENGTH] SY;</span>
+<span class="line" id="L53"><a href="#L53">  53</a>   float[AXES_MAX_LENGTH] invSX;</span>
+<span class="line" id="L54"><a href="#L54">  54</a>   float[AXES_MAX_LENGTH] invSA;</span>
+<span class="line" id="L55"><a href="#L55">  55</a>   float[AXES_MAX_LENGTH] invSY;</span>
+<span class="line" id="L56"><a href="#L56">  56</a> } buf_texAxes;</span>
+<span class="line" id="L57"><a href="#L57">  57</a> </span>
+<span class="line" id="L58"><a href="#L58">  58</a> layout(std430, binding = 6) readonly buffer _texDataBuffer</span>
+<span class="line" id="L59"><a href="#L59">  59</a> {</span>
+<span class="line" id="L60"><a href="#L60">  60</a>   vec4 data[];</span>
+<span class="line" id="L61"><a href="#L61">  61</a> } buf_texData;</span>
+<span class="line" id="L62"><a href="#L62">  62</a> </span>
+<span class="line" id="L63"><a href="#L63">  63</a> // ----------------------------------------------------------------------------</span>
+<span class="line" id="L64"><a href="#L64">  64</a> </span>
+<span class="line" id="L65"><a href="#L65">  65</a> uniform float deform_reference = 1;</span>
+<span class="line" id="L66"><a href="#L66">  66</a> uniform float linearized_bending = 1;</span>
+<span class="line" id="L67"><a href="#L67">  67</a> uniform float min_eig = 0;</span>
+<span class="line" id="L68"><a href="#L68">  68</a> uniform uint num_vertices; </span>
+<span class="line" id="L69"><a href="#L69">  69</a> </span>
+<span class="line" id="L70"><a href="#L70">  70</a> // get data entry at specific deformation-cell ix (i_sx, i_sa, i_sy)</span>
+<span class="line" id="L71"><a href="#L71">  71</a> // and additionally offset by periodic vertex index (pix)</span>
+<span class="line" id="L72"><a href="#L72">  72</a> vec4 sample_at(uint i_sx, uint i_sa, uint i_sy, uint pix) {</span>
+<span class="line" id="L73"><a href="#L73">  73</a>   uint loc = i_sx + buf_texAxes.lenSX * (i_sa + buf_texAxes.lenSA * (i_sy + buf_texAxes.lenSY * pix));</span>
+<span class="line" id="L74"><a href="#L74">  74</a>   return buf_texData.data[loc];</span>
+<span class="line" id="L75"><a href="#L75">  75</a> }</span>
+<span class="line" id="L76"><a href="#L76">  76</a> </span>
+<span class="line" id="L77"><a href="#L77">  77</a> // https://en.cppreference.com/w/cpp/algorithm/upper_bound#Possible_implementation</span>
+<span class="line" id="L78"><a href="#L78">  78</a> // note that for a full array ilast would be len(array) and not the index of the last element!</span>
+<span class="line" id="L79"><a href="#L79">  79</a> // which_array is used to decide between the three arrays, hardcoded and with more checks and lookups, but oh well...</span>
+<span class="line" id="L80"><a href="#L80">  80</a> uint upper_bound(uint istart,uint iend, uint which_array, float value) { </span>
+<span class="line" id="L81"><a href="#L81">  81</a>   uint i,step,count;</span>
+<span class="line" id="L82"><a href="#L82">  82</a>   count = iend-istart;</span>
+<span class="line" id="L83"><a href="#L83">  83</a>   float arrvalue;</span>
+<span class="line" id="L84"><a href="#L84">  84</a>   while (count &gt; 0) {</span>
+<span class="line" id="L85"><a href="#L85">  85</a>     step = count/2;</span>
+<span class="line" id="L86"><a href="#L86">  86</a>     i = istart + step;</span>
+<span class="line" id="L87"><a href="#L87">  87</a> </span>
+<span class="line" id="L88"><a href="#L88">  88</a>     if (which_array == 0)</span>
+<span class="line" id="L89"><a href="#L89">  89</a>       arrvalue = buf_texAxes.SX[i];</span>
+<span class="line" id="L90"><a href="#L90">  90</a>     else if (which_array == 1)</span>
+<span class="line" id="L91"><a href="#L91">  91</a>       arrvalue = buf_texAxes.SA[i];</span>
+<span class="line" id="L92"><a href="#L92">  92</a>     else</span>
+<span class="line" id="L93"><a href="#L93">  93</a>       arrvalue = buf_texAxes.SY[i];</span>
+<span class="line" id="L94"><a href="#L94">  94</a>     </span>
+<span class="line" id="L95"><a href="#L95">  95</a>     if (value &lt; arrvalue) {</span>
+<span class="line" id="L96"><a href="#L96">  96</a>       count = step;</span>
+<span class="line" id="L97"><a href="#L97">  97</a>     } else {</span>
+<span class="line" id="L98"><a href="#L98">  98</a>       istart = i+1;</span>
+<span class="line" id="L99"><a href="#L99">  99</a>       count -= step + 1;</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>     }</span>
+<span class="line" id="L101"><a href="#L101"> 101</a>   }</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>   return istart;</span>
+<span class="line" id="L103"><a href="#L103"> 103</a> } </span>
+<span class="line" id="L104"><a href="#L104"> 104</a> </span>
+<span class="line" id="L105"><a href="#L105"> 105</a> // trilinear interpolation using strains sx sa sy, and offset pix</span>
+<span class="line" id="L106"><a href="#L106"> 106</a> vec4 sample3D(vec3 strain, uint pix) {</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>   float a_sx, a_sa, a_sy;</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>   // first cell (i,i+1) s.t. val &lt; ax[i+1] else last = size-2</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>   uint i_sx, i_sa, i_sy;</span>
+<span class="line" id="L110"><a href="#L110"> 110</a> </span>
+<span class="line" id="L111"><a href="#L111"> 111</a>   // use upper bound to find the index st. value&lt;arr[i]</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>   // and so upper_bound - 1 is s.t. arr[i] &lt;= value &lt; arr[i+1]</span>
+<span class="line" id="L113"><a href="#L113"> 113</a>   i_sx = upper_bound(1, buf_texAxes.lenSX - 1, 0, strain.x) - 1;</span>
+<span class="line" id="L114"><a href="#L114"> 114</a>   i_sa = upper_bound(1, buf_texAxes.lenSA - 1, 1, strain.y) - 1;</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>   i_sy = upper_bound(1, buf_texAxes.lenSY - 1, 2, strain.z) - 1;</span>
+<span class="line" id="L116"><a href="#L116"> 116</a>   a_sx = (strain.x - buf_texAxes.SX[i_sx]) * buf_texAxes.invSX[i_sx];</span>
+<span class="line" id="L117"><a href="#L117"> 117</a>   a_sa = (strain.y - buf_texAxes.SA[i_sa]) * buf_texAxes.invSA[i_sa];</span>
+<span class="line" id="L118"><a href="#L118"> 118</a>   a_sy = (strain.z - buf_texAxes.SY[i_sy]) * buf_texAxes.invSY[i_sy];</span>
+<span class="line" id="L119"><a href="#L119"> 119</a>   // a_sx = (strain.x - buf_texAxes.SX[i_sx]) / (buf_texAxes.SX[i_sx+1] - buf_texAxes.SX[i_sx]);</span>
+<span class="line" id="L120"><a href="#L120"> 120</a>   // a_sa = (strain.y - buf_texAxes.SA[i_sa]) / (buf_texAxes.SA[i_sa+1] - buf_texAxes.SA[i_sa]);</span>
+<span class="line" id="L121"><a href="#L121"> 121</a>   // a_sy = (strain.z - buf_texAxes.SY[i_sy]) / (buf_texAxes.SY[i_sy+1] - buf_texAxes.SY[i_sy]);</span>
+<span class="line" id="L122"><a href="#L122"> 122</a> </span>
+<span class="line" id="L123"><a href="#L123"> 123</a>   // clamp extrapolation</span>
+<span class="line" id="L124"><a href="#L124"> 124</a>   a_sx = clamp(a_sx, 0.0, 1.0);</span>
+<span class="line" id="L125"><a href="#L125"> 125</a>   a_sa = clamp(a_sa, 0.0, 1.0);</span>
+<span class="line" id="L126"><a href="#L126"> 126</a>   a_sy = clamp(a_sy, 0.0, 1.0);</span>
+<span class="line" id="L127"><a href="#L127"> 127</a> </span>
+<span class="line" id="L128"><a href="#L128"> 128</a>   vec4 d =</span>
+<span class="line" id="L129"><a href="#L129"> 129</a>       (1 - a_sx) * (1 - a_sa) * (1 - a_sy) * sample_at(i_sx, i_sa, i_sy, pix);</span>
+<span class="line" id="L130"><a href="#L130"> 130</a>   d += (1 - a_sx) * (1 - a_sa) * a_sy * sample_at(i_sx, i_sa, i_sy + 1, pix);</span>
+<span class="line" id="L131"><a href="#L131"> 131</a>   d += (1 - a_sx) * a_sa * (1 - a_sy) * sample_at(i_sx, i_sa + 1, i_sy, pix);</span>
+<span class="line" id="L132"><a href="#L132"> 132</a>   d += (1 - a_sx) * a_sa * a_sy * sample_at(i_sx, i_sa + 1, i_sy + 1, pix);</span>
+<span class="line" id="L133"><a href="#L133"> 133</a>   d += a_sx * (1 - a_sa) * (1 - a_sy) * sample_at(i_sx + 1, i_sa, i_sy, pix);</span>
+<span class="line" id="L134"><a href="#L134"> 134</a>   d += a_sx * (1 - a_sa) * a_sy * sample_at(i_sx + 1, i_sa, i_sy + 1, pix);</span>
+<span class="line" id="L135"><a href="#L135"> 135</a>   d += a_sx * a_sa * (1 - a_sy) * sample_at(i_sx + 1, i_sa + 1, i_sy, pix);</span>
+<span class="line" id="L136"><a href="#L136"> 136</a>   d += a_sx * a_sa * a_sy * sample_at(i_sx + 1, i_sa + 1, i_sy + 1, pix);</span>
+<span class="line" id="L137"><a href="#L137"> 137</a> </span>
+<span class="line" id="L138"><a href="#L138"> 138</a>   return d;</span>
+<span class="line" id="L139"><a href="#L139"> 139</a> }</span>
+<span class="line" id="L140"><a href="#L140"> 140</a> </span>
+<span class="line" id="L141"><a href="#L141"> 141</a> // clamp eigenvalues of a 2x2 symmetric matrix</span>
+<span class="line" id="L142"><a href="#L142"> 142</a> void symmetric_eig_clamp(inout vec3 m, float mineigval) {</span>
+<span class="line" id="L143"><a href="#L143"> 143</a>   // following:</span>
+<span class="line" id="L144"><a href="#L144"> 144</a>   // Closed-form expressions of the eigen decomposition of 2x2 and 3x3 Hermitian matrices</span>
+<span class="line" id="L145"><a href="#L145"> 145</a>   // https://hal.archives-ouvertes.fr/hal-01501221/document</span>
+<span class="line" id="L146"><a href="#L146"> 146</a> </span>
+<span class="line" id="L147"><a href="#L147"> 147</a>   // mat C = a,c;c,b  (vec m ~ a,c,b)</span>
+<span class="line" id="L148"><a href="#L148"> 148</a>   float ab = (m.x - m.z); // a - b</span>
+<span class="line" id="L149"><a href="#L149"> 149</a>   float d = 4*m.y*m.y + ab*ab; // d^2</span>
+<span class="line" id="L150"><a href="#L150"> 150</a>   if (d &lt; 0.0001) {</span>
+<span class="line" id="L151"><a href="#L151"> 151</a>     // d == 0 ---&gt; a == b &amp;&amp; c == 0 ---&gt; l1 = l2 = a = b</span>
+<span class="line" id="L152"><a href="#L152"> 152</a>     float l12 = m.x; </span>
+<span class="line" id="L153"><a href="#L153"> 153</a>     l12 = max(l12, mineigval);</span>
+<span class="line" id="L154"><a href="#L154"> 154</a>     m.x = l12;</span>
+<span class="line" id="L155"><a href="#L155"> 155</a>     m.z = l12;</span>
+<span class="line" id="L156"><a href="#L156"> 156</a>     // m.y = 0; </span>
+<span class="line" id="L157"><a href="#L157"> 157</a>   } else {</span>
+<span class="line" id="L158"><a href="#L158"> 158</a>     d = sqrt(d);</span>
+<span class="line" id="L159"><a href="#L159"> 159</a>     float l1 = (m.x+m.z-d)*0.5;</span>
+<span class="line" id="L160"><a href="#L160"> 160</a>     float l2 = (m.x+m.z+d)*0.5;</span>
+<span class="line" id="L161"><a href="#L161"> 161</a>     l1 = max(l1, mineigval);</span>
+<span class="line" id="L162"><a href="#L162"> 162</a>     l2 = max(l2, mineigval);</span>
+<span class="line" id="L163"><a href="#L163"> 163</a>     float A = (l2-l1);</span>
+<span class="line" id="L164"><a href="#L164"> 164</a>     float B = d*(l1+l2);</span>
+<span class="line" id="L165"><a href="#L165"> 165</a>     float C = A*ab;</span>
+<span class="line" id="L166"><a href="#L166"> 166</a>     float inv2d = 0.5/d;</span>
+<span class="line" id="L167"><a href="#L167"> 167</a>     m.x = (B+C)*inv2d;</span>
+<span class="line" id="L168"><a href="#L168"> 168</a>     m.z = (B-C)*inv2d;</span>
+<span class="line" id="L169"><a href="#L169"> 169</a>     m.y *= 2*A*inv2d; </span>
+<span class="line" id="L170"><a href="#L170"> 170</a>   }</span>
+<span class="line" id="L171"><a href="#L171"> 171</a> }</span>
+<span class="line" id="L172"><a href="#L172"> 172</a> </span>
+<span class="line" id="L173"><a href="#L173"> 173</a> void main()</span>
+<span class="line" id="L174"><a href="#L174"> 174</a> {</span>
+<span class="line" id="L175"><a href="#L175"> 175</a>   uint vix = gl_GlobalInvocationID.x;</span>
+<span class="line" id="L176"><a href="#L176"> 176</a>   if (vix &gt;= num_vertices) // incase of num_vertices incompatible with workgroup size</span>
+<span class="line" id="L177"><a href="#L177"> 177</a>     return;</span>
+<span class="line" id="L178"><a href="#L178"> 178</a> </span>
+<span class="line" id="L179"><a href="#L179"> 179</a>   _bary B0 = buf_B0.data[vix];</span>
+<span class="line" id="L180"><a href="#L180"> 180</a>   int tri = B0.tri;</span>
+<span class="line" id="L181"><a href="#L181"> 181</a> </span>
+<span class="line" id="L182"><a href="#L182"> 182</a>   if(tri &lt; 0) // skip &#x27;deleted&#x27; vertices</span>
+<span class="line" id="L183"><a href="#L183"> 183</a>     return;</span>
+<span class="line" id="L184"><a href="#L184"> 184</a> </span>
+<span class="line" id="L185"><a href="#L185"> 185</a>   _XmsVertex Xms = buf_Xms.data[vix];</span>
+<span class="line" id="L186"><a href="#L186"> 186</a>   _XwsVertex Xws; // output vertex</span>
+<span class="line" id="L187"><a href="#L187"> 187</a> </span>
+<span class="line" id="L188"><a href="#L188"> 188</a>   Xws.x = Xms.u;</span>
+<span class="line" id="L189"><a href="#L189"> 189</a>   Xws.y = Xms.v;</span>
+<span class="line" id="L190"><a href="#L190"> 190</a>   Xws.z = Xms.h;</span>
+<span class="line" id="L191"><a href="#L191"> 191</a>   Xws.th = Xms.th;</span>
+<span class="line" id="L192"><a href="#L192"> 192</a>   Xws.tarc = Xms.tarc;</span>
+<span class="line" id="L193"><a href="#L193"> 193</a>   Xws.nx = Xms.nx;</span>
+<span class="line" id="L194"><a href="#L194"> 194</a>   Xws.ny = Xms.ny;</span>
+<span class="line" id="L195"><a href="#L195"> 195</a>   Xws.nz = Xms.nz;</span>
+<span class="line" id="L196"><a href="#L196"> 196</a>   Xws.u = Xms.u;</span>
+<span class="line" id="L197"><a href="#L197"> 197</a>   Xws.v = Xms.v;</span>
+<span class="line" id="L198"><a href="#L198"> 198</a>   Xws.r = 1; // deprecate</span>
+<span class="line" id="L199"><a href="#L199"> 199</a>   </span>
+<span class="line" id="L200"><a href="#L200"> 200</a>   if (deform_reference &lt; 0.0001) {</span>
+<span class="line" id="L201"><a href="#L201"> 201</a>     buf_Xws.data[vix] = Xws;</span>
+<span class="line" id="L202"><a href="#L202"> 202</a>     return;</span>
+<span class="line" id="L203"><a href="#L203"> 203</a>   }</span>
+<span class="line" id="L204"><a href="#L204"> 204</a> </span>
+<span class="line" id="L205"><a href="#L205"> 205</a>   float[3] abc = B0.abc;</span>
+<span class="line" id="L206"><a href="#L206"> 206</a> </span>
+<span class="line" id="L207"><a href="#L207"> 207</a>   // interpolate strains</span>
+<span class="line" id="L208"><a href="#L208"> 208</a>   uint[3] ms_ixs = buf_meshFms.data[tri];</span>
+<span class="line" id="L209"><a href="#L209"> 209</a>   vec3 strain = vec3(0);</span>
+<span class="line" id="L210"><a href="#L210"> 210</a> </span>
+<span class="line" id="L211"><a href="#L211"> 211</a>   // linearized bending</span>
+<span class="line" id="L212"><a href="#L212"> 212</a>   for (int i = 0; i &lt; 3; ++i) {</span>
+<span class="line" id="L213"><a href="#L213"> 213</a>     float[6] s = buf_meshS.data[ms_ixs[i]];</span>
+<span class="line" id="L214"><a href="#L214"> 214</a>     strain += (vec3(s[0], s[1], s[2]) - linearized_bending *2*Xms.h*vec3(s[3],s[4],s[5])) * abc[i];</span>
+<span class="line" id="L215"><a href="#L215"> 215</a>   }</span>
+<span class="line" id="L216"><a href="#L216"> 216</a> </span>
+<span class="line" id="L217"><a href="#L217"> 217</a>   // clamp compression</span>
+<span class="line" id="L218"><a href="#L218"> 218</a>   if(min_eig &gt; 0)</span>
+<span class="line" id="L219"><a href="#L219"> 219</a>     symmetric_eig_clamp(strain, min_eig);</span>
+<span class="line" id="L220"><a href="#L220"> 220</a> </span>
+<span class="line" id="L221"><a href="#L221"> 221</a>   // convert to sx sa sy</span>
+<span class="line" id="L222"><a href="#L222"> 222</a>   vec3 strain_actual = vec3(</span>
+<span class="line" id="L223"><a href="#L223"> 223</a>     sqrt(strain.x) - 1,          // s_x</span>
+<span class="line" id="L224"><a href="#L224"> 224</a>     strain.y / sqrt(strain.x * strain.z),  // s_a</span>
+<span class="line" id="L225"><a href="#L225"> 225</a>     sqrt(strain.z) - 1           // s_y</span>
+<span class="line" id="L226"><a href="#L226"> 226</a>   );</span>
+<span class="line" id="L227"><a href="#L227"> 227</a> </span>
+<span class="line" id="L228"><a href="#L228"> 228</a>   // interpolate/texture-lookup displacement</span>
+<span class="line" id="L229"><a href="#L229"> 229</a>   vec4 d = deform_reference * sample3D(strain_actual, Xms.pix);</span>
+<span class="line" id="L230"><a href="#L230"> 230</a>   </span>
+<span class="line" id="L231"><a href="#L231"> 231</a>   Xws.x += d.x;</span>
+<span class="line" id="L232"><a href="#L232"> 232</a>   Xws.y += d.y;</span>
+<span class="line" id="L233"><a href="#L233"> 233</a>   Xws.z += d.z;</span>
+<span class="line" id="L234"><a href="#L234"> 234</a>   Xws.th += d.w;</span>
+<span class="line" id="L235"><a href="#L235"> 235</a>   </span>
+<span class="line" id="L236"><a href="#L236"> 236</a>   buf_Xws.data[vix] = Xws; // store in buffer</span>
+<span class="line" id="L237"><a href="#L237"> 237</a> }</span>
+<span class="line" id="L238"><a href="#L238"> 238</a> </span>
+</pre></html>

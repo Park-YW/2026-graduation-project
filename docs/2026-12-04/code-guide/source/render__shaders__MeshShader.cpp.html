@@ -1,0 +1,91 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>render/shaders/MeshShader.cpp</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>render/shaders/MeshShader.cpp</h1><p>2026-12-04 소스 스냅샷 · 90줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#include &quot;MeshShader.h&quot;</span>
+<span class="line" id="L2"><a href="#L2">2</a></span>
+<span class="line" id="L3"><a href="#L3">3</a>#include &lt;Corrade/Containers/Reference.h&gt;</span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &lt;Corrade/Utility/Resource.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">5</a>#include &lt;Magnum/GL/Context.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">6</a>#include &lt;Magnum/GL/Shader.h&gt;</span>
+<span class="line" id="L7"><a href="#L7">7</a>#include &lt;Magnum/GL/Version.h&gt;</span>
+<span class="line" id="L8"><a href="#L8">8</a>#include &lt;Magnum/Math/Color.h&gt;</span>
+<span class="line" id="L9"><a href="#L9">9</a>#include &lt;Magnum/Math/Matrix3.h&gt;</span>
+<span class="line" id="L10"><a href="#L10">10</a>#include &lt;Magnum/Math/Matrix4.h&gt;</span>
+<span class="line" id="L11"><a href="#L11">11</a></span>
+<span class="line" id="L12"><a href="#L12">12</a>using namespace Magnum;</span>
+<span class="line" id="L13"><a href="#L13">13</a></span>
+<span class="line" id="L14"><a href="#L14">14</a>MeshShader::MeshShader() {</span>
+<span class="line" id="L15"><a href="#L15">15</a>  MAGNUM_ASSERT_GL_VERSION_SUPPORTED(GL::Version::GL330);</span>
+<span class="line" id="L16"><a href="#L16">16</a></span>
+<span class="line" id="L17"><a href="#L17">17</a>  const Utility::Resource rs{&quot;ssao-data&quot;};</span>
+<span class="line" id="L18"><a href="#L18">18</a></span>
+<span class="line" id="L19"><a href="#L19">19</a>  GL::Shader vert{GL::Version::GL430, GL::Shader::Type::Vertex};</span>
+<span class="line" id="L20"><a href="#L20">20</a>  GL::Shader geom{GL::Version::GL430, GL::Shader::Type::Geometry};</span>
+<span class="line" id="L21"><a href="#L21">21</a>  GL::Shader frag{GL::Version::GL430, GL::Shader::Type::Fragment};</span>
+<span class="line" id="L22"><a href="#L22">22</a></span>
+<span class="line" id="L23"><a href="#L23">23</a>  vert.addSource(rs.get(&quot;MeshShader.vert&quot;));</span>
+<span class="line" id="L24"><a href="#L24">24</a></span>
+<span class="line" id="L25"><a href="#L25">25</a>  geom.addSource(rs.get(&quot;MeshShader.geom&quot;));</span>
+<span class="line" id="L26"><a href="#L26">26</a></span>
+<span class="line" id="L27"><a href="#L27">27</a>  frag.addSource(rs.get(&quot;MeshShader.frag&quot;));</span>
+<span class="line" id="L28"><a href="#L28">28</a></span>
+<span class="line" id="L29"><a href="#L29">29</a>  CORRADE_INTERNAL_ASSERT_OUTPUT(GL::Shader::compile({vert, geom, frag}));</span>
+<span class="line" id="L30"><a href="#L30">30</a></span>
+<span class="line" id="L31"><a href="#L31">31</a>  attachShaders({vert, geom, frag});</span>
+<span class="line" id="L32"><a href="#L32">32</a></span>
+<span class="line" id="L33"><a href="#L33">33</a>  CORRADE_INTERNAL_ASSERT_OUTPUT(link());</span>
+<span class="line" id="L34"><a href="#L34">34</a></span>
+<span class="line" id="L35"><a href="#L35">35</a>  bindAttributeLocation(Position::Location, &quot;position&quot;);</span>
+<span class="line" id="L36"><a href="#L36">36</a>  // bindAttributeLocation(Normal::Location, &quot;normal&quot;);</span>
+<span class="line" id="L37"><a href="#L37">37</a>  bindAttributeLocation(TextureCoordinates::Location, &quot;uv&quot;);</span>
+<span class="line" id="L38"><a href="#L38">38</a></span>
+<span class="line" id="L39"><a href="#L39">39</a>  bindFragmentDataLocation(AlbedoOutput, &quot;color&quot;);</span>
+<span class="line" id="L40"><a href="#L40">40</a>  bindFragmentDataLocation(PositionsOutput, &quot;position&quot;);</span>
+<span class="line" id="L41"><a href="#L41">41</a>  bindFragmentDataLocation(NormalsOutput, &quot;normal&quot;);</span>
+<span class="line" id="L42"><a href="#L42">42</a></span>
+<span class="line" id="L43"><a href="#L43">43</a>  _transformationUniform = uniformLocation(&quot;transformation&quot;);</span>
+<span class="line" id="L44"><a href="#L44">44</a>  _projectionUniform     = uniformLocation(&quot;projection&quot;);</span>
+<span class="line" id="L45"><a href="#L45">45</a>  setUniform(uniformLocation(&quot;matcap&quot;), TextureUnit_Matcap);</span>
+<span class="line" id="L46"><a href="#L46">46</a>  setUniform(uniformLocation(&quot;tex_cloth&quot;), TextureUnit_ClothTexture);</span>
+<span class="line" id="L47"><a href="#L47">47</a>  _uvscaleUniform   = uniformLocation(&quot;uv_scale&quot;);</span>
+<span class="line" id="L48"><a href="#L48">48</a>  _uvoffsetUniform  = uniformLocation(&quot;uv_offset&quot;);</span>
+<span class="line" id="L49"><a href="#L49">49</a>}</span>
+<span class="line" id="L50"><a href="#L50">50</a></span>
+<span class="line" id="L51"><a href="#L51">51</a>MeshShader &amp;MeshShader::setTransformation(const Matrix4 &amp;transformation) {</span>
+<span class="line" id="L52"><a href="#L52">52</a>  setUniform(_transformationUniform, transformation);</span>
+<span class="line" id="L53"><a href="#L53">53</a>  return *this;</span>
+<span class="line" id="L54"><a href="#L54">54</a>}</span>
+<span class="line" id="L55"><a href="#L55">55</a></span>
+<span class="line" id="L56"><a href="#L56">56</a>MeshShader &amp;MeshShader::setProjection(const Matrix4 &amp;projection) {</span>
+<span class="line" id="L57"><a href="#L57">57</a>  setUniform(_projectionUniform, projection);</span>
+<span class="line" id="L58"><a href="#L58">58</a>  return *this;</span>
+<span class="line" id="L59"><a href="#L59">59</a>}</span>
+<span class="line" id="L60"><a href="#L60">60</a></span>
+<span class="line" id="L61"><a href="#L61">61</a>MeshShader &amp;MeshShader::bindMatCap(GL::Texture2D &amp;texture) {</span>
+<span class="line" id="L62"><a href="#L62">62</a>  texture.bind(TextureUnit_Matcap);</span>
+<span class="line" id="L63"><a href="#L63">63</a>  return *this;</span>
+<span class="line" id="L64"><a href="#L64">64</a>}</span>
+<span class="line" id="L65"><a href="#L65">65</a></span>
+<span class="line" id="L66"><a href="#L66">66</a>MeshShader &amp;MeshShader::bindClothTexture(GL::Texture2D &amp;texture) {</span>
+<span class="line" id="L67"><a href="#L67">67</a>  texture.bind(TextureUnit_ClothTexture);</span>
+<span class="line" id="L68"><a href="#L68">68</a>  return *this;</span>
+<span class="line" id="L69"><a href="#L69">69</a>}</span>
+<span class="line" id="L70"><a href="#L70">70</a></span>
+<span class="line" id="L71"><a href="#L71">71</a>MeshShader &amp;MeshShader::setTextureScale(float scale) {</span>
+<span class="line" id="L72"><a href="#L72">72</a>  setUniform(_uvscaleUniform, scale);</span>
+<span class="line" id="L73"><a href="#L73">73</a>  return *this;</span>
+<span class="line" id="L74"><a href="#L74">74</a>}</span>
+<span class="line" id="L75"><a href="#L75">75</a></span>
+<span class="line" id="L76"><a href="#L76">76</a>MeshShader &amp;MeshShader::setTextureOffset(const Vector2 &amp;offset) {</span>
+<span class="line" id="L77"><a href="#L77">77</a>  setUniform(_uvoffsetUniform, offset);</span>
+<span class="line" id="L78"><a href="#L78">78</a>  return *this;</span>
+<span class="line" id="L79"><a href="#L79">79</a>}</span>
+<span class="line" id="L80"><a href="#L80">80</a></span>
+<span class="line" id="L81"><a href="#L81">81</a>MeshShader &amp;MeshShader::bindUBuffer(Magnum::GL::Buffer &amp;U) {</span>
+<span class="line" id="L82"><a href="#L82">82</a>  U.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::UBuffer);</span>
+<span class="line" id="L83"><a href="#L83">83</a>  return *this;</span>
+<span class="line" id="L84"><a href="#L84">84</a>}</span>
+<span class="line" id="L85"><a href="#L85">85</a></span>
+<span class="line" id="L86"><a href="#L86">86</a>MeshShader &amp;MeshShader::bindFmsBuffer(Magnum::GL::Buffer &amp;Fms) {</span>
+<span class="line" id="L87"><a href="#L87">87</a>  Fms.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::FmsBuffer);</span>
+<span class="line" id="L88"><a href="#L88">88</a>  return *this;</span>
+<span class="line" id="L89"><a href="#L89">89</a>}</span>
+<span class="line" id="L90"><a href="#L90">90</a></span>
+</pre></main></html>

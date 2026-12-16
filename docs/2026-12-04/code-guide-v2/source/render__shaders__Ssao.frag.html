@@ -1,0 +1,163 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>render/shaders/Ssao.frag</h1><p>셰이더 소스. 같은 이름의 C++ 래퍼에서 입력 버퍼와 호출 시점을 확인한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> /*</span>
+<span class="line" id="L2"><a href="#L2">   2</a>     This file is part of Magnum.</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a>     Original authors — credit is appreciated but not required:</span>
+<span class="line" id="L5"><a href="#L5">   5</a> </span>
+<span class="line" id="L6"><a href="#L6">   6</a>         2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 —</span>
+<span class="line" id="L7"><a href="#L7">   7</a>             Vladimír Vondruš &lt;mosra@centrum.cz&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a>         2020 — Janos Meny &lt;janos.meny@gmail.com&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> </span>
+<span class="line" id="L10"><a href="#L10">  10</a>     This is free and unencumbered software released into the public domain.</span>
+<span class="line" id="L11"><a href="#L11">  11</a> </span>
+<span class="line" id="L12"><a href="#L12">  12</a>     Anyone is free to copy, modify, publish, use, compile, sell, or distribute</span>
+<span class="line" id="L13"><a href="#L13">  13</a>     this software, either in source code form or as a compiled binary, for any</span>
+<span class="line" id="L14"><a href="#L14">  14</a>     purpose, commercial or non-commercial, and by any means.</span>
+<span class="line" id="L15"><a href="#L15">  15</a> </span>
+<span class="line" id="L16"><a href="#L16">  16</a>     In jurisdictions that recognize copyright laws, the author or authors of</span>
+<span class="line" id="L17"><a href="#L17">  17</a>     this software dedicate any and all copyright interest in the software to</span>
+<span class="line" id="L18"><a href="#L18">  18</a>     the public domain. We make this dedication for the benefit of the public</span>
+<span class="line" id="L19"><a href="#L19">  19</a>     at large and to the detriment of our heirs and successors. We intend this</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     dedication to be an overt act of relinquishment in perpetuity of all</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     present and future rights to this software under copyright law.</span>
+<span class="line" id="L22"><a href="#L22">  22</a> </span>
+<span class="line" id="L23"><a href="#L23">  23</a>     THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR</span>
+<span class="line" id="L24"><a href="#L24">  24</a>     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,</span>
+<span class="line" id="L25"><a href="#L25">  25</a>     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL</span>
+<span class="line" id="L26"><a href="#L26">  26</a>     THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER</span>
+<span class="line" id="L27"><a href="#L27">  27</a>     IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN</span>
+<span class="line" id="L28"><a href="#L28">  28</a>     CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</span>
+<span class="line" id="L29"><a href="#L29">  29</a> */</span>
+<span class="line" id="L30"><a href="#L30">  30</a> </span>
+<span class="line" id="L31"><a href="#L31">  31</a> in vec2 textureCoordinate;</span>
+<span class="line" id="L32"><a href="#L32">  32</a> </span>
+<span class="line" id="L33"><a href="#L33">  33</a> #ifdef MSAA // defined in enableMSAA.h</span>
+<span class="line" id="L34"><a href="#L34">  34</a> uniform sampler2DMS positions; </span>
+<span class="line" id="L35"><a href="#L35">  35</a> uniform sampler2DMS normals;</span>
+<span class="line" id="L36"><a href="#L36">  36</a> </span>
+<span class="line" id="L37"><a href="#L37">  37</a> // average sampling</span>
+<span class="line" id="L38"><a href="#L38">  38</a> #define invMSAA 1.0/MSAA</span>
+<span class="line" id="L39"><a href="#L39">  39</a> vec4 textureMSavg(sampler2DMS tex, ivec2 P) {</span>
+<span class="line" id="L40"><a href="#L40">  40</a>     // return texelFetch(tex, P, 0);</span>
+<span class="line" id="L41"><a href="#L41">  41</a>     vec4 val = vec4(0.0);</span>
+<span class="line" id="L42"><a href="#L42">  42</a>     for (int i = 0; i &lt; MSAA; i++)</span>
+<span class="line" id="L43"><a href="#L43">  43</a>         val += texelFetch(tex, P, i);</span>
+<span class="line" id="L44"><a href="#L44">  44</a>     return val * invMSAA;</span>
+<span class="line" id="L45"><a href="#L45">  45</a> }</span>
+<span class="line" id="L46"><a href="#L46">  46</a> vec4 textureMSsum(sampler2DMS tex, ivec2 P) {</span>
+<span class="line" id="L47"><a href="#L47">  47</a>     // return texelFetch(tex, P, 0);</span>
+<span class="line" id="L48"><a href="#L48">  48</a>     vec4 val = vec4(0.0);</span>
+<span class="line" id="L49"><a href="#L49">  49</a>     for (int i = 0; i &lt; MSAA; i++)</span>
+<span class="line" id="L50"><a href="#L50">  50</a>         val += texelFetch(tex, P, i);</span>
+<span class="line" id="L51"><a href="#L51">  51</a>     return val;</span>
+<span class="line" id="L52"><a href="#L52">  52</a> }</span>
+<span class="line" id="L53"><a href="#L53">  53</a> #else</span>
+<span class="line" id="L54"><a href="#L54">  54</a> uniform sampler2D positions;</span>
+<span class="line" id="L55"><a href="#L55">  55</a> uniform sampler2D normals;</span>
+<span class="line" id="L56"><a href="#L56">  56</a> #endif</span>
+<span class="line" id="L57"><a href="#L57">  57</a> </span>
+<span class="line" id="L58"><a href="#L58">  58</a> uniform sampler2D noise;</span>
+<span class="line" id="L59"><a href="#L59">  59</a> </span>
+<span class="line" id="L60"><a href="#L60">  60</a> uniform mat4 projection;</span>
+<span class="line" id="L61"><a href="#L61">  61</a> uniform float bias = 0.025;//0.2;</span>
+<span class="line" id="L62"><a href="#L62">  62</a> uniform float radius = 0.5;//1.;</span>
+<span class="line" id="L63"><a href="#L63">  63</a> uniform vec3 samples[SAMPLE_COUNT];</span>
+<span class="line" id="L64"><a href="#L64">  64</a> </span>
+<span class="line" id="L65"><a href="#L65">  65</a> out float ambientOcclusion;</span>
+<span class="line" id="L66"><a href="#L66">  66</a> </span>
+<span class="line" id="L67"><a href="#L67">  67</a> #ifdef MSAA</span>
+<span class="line" id="L68"><a href="#L68">  68</a> vec2 noiseScale = vec2(textureSize(positions))/vec2(textureSize(noise,0));</span>
+<span class="line" id="L69"><a href="#L69">  69</a> #else</span>
+<span class="line" id="L70"><a href="#L70">  70</a> vec2 noiseScale = vec2(textureSize(positions,0))/vec2(textureSize(noise,0));</span>
+<span class="line" id="L71"><a href="#L71">  71</a> #endif</span>
+<span class="line" id="L72"><a href="#L72">  72</a> </span>
+<span class="line" id="L73"><a href="#L73">  73</a> void main()</span>
+<span class="line" id="L74"><a href="#L74">  74</a> {</span>
+<span class="line" id="L75"><a href="#L75">  75</a>     // NOTE modified and imperfect SSAO implementation</span>
+<span class="line" id="L76"><a href="#L76">  76</a>     // splitting the SSAO samples over the MSAA samples to maintain constant number</span>
+<span class="line" id="L77"><a href="#L77">  77</a>     #ifdef MSAA</span>
+<span class="line" id="L78"><a href="#L78">  78</a>     float occlusion = 0.0;</span>
+<span class="line" id="L79"><a href="#L79">  79</a>     // ambientOcclusion = 0.0;</span>
+<span class="line" id="L80"><a href="#L80">  80</a>     ivec2 texsize = textureSize(positions); // assume same for normals</span>
+<span class="line" id="L81"><a href="#L81">  81</a>     int N_AO = SAMPLE_COUNT / MSAA; // assume divisible</span>
+<span class="line" id="L82"><a href="#L82">  82</a>     float invN = 1.0 / float(N_AO);</span>
+<span class="line" id="L83"><a href="#L83">  83</a>     for (int m = 0; m &lt; MSAA; m++) {</span>
+<span class="line" id="L84"><a href="#L84">  84</a>         ivec2 P = ivec2(textureCoordinate * texsize);</span>
+<span class="line" id="L85"><a href="#L85">  85</a>         vec3 position = texelFetch(positions, P, m).xyz;</span>
+<span class="line" id="L86"><a href="#L86">  86</a>         vec3 normal = normalize(texelFetch(normals, P, m).xyz);</span>
+<span class="line" id="L87"><a href="#L87">  87</a> </span>
+<span class="line" id="L88"><a href="#L88">  88</a>          // NOTE: using arbitrary -1000 as background depth</span>
+<span class="line" id="L89"><a href="#L89">  89</a>         if(position.z &lt; -999.9) {</span>
+<span class="line" id="L90"><a href="#L90">  90</a>             continue; // for multisampling reject any sample that happens to land in the background</span>
+<span class="line" id="L91"><a href="#L91">  91</a>         }</span>
+<span class="line" id="L92"><a href="#L92">  92</a> </span>
+<span class="line" id="L93"><a href="#L93">  93</a>         // if(position.z == 0) {</span>
+<span class="line" id="L94"><a href="#L94">  94</a>         //     ambientOcclusion = 1;</span>
+<span class="line" id="L95"><a href="#L95">  95</a>         //     return;</span>
+<span class="line" id="L96"><a href="#L96">  96</a>         // }</span>
+<span class="line" id="L97"><a href="#L97">  97</a>         vec3 randomVector = normalize(texture(noise, textureCoordinate*noiseScale).xyz);</span>
+<span class="line" id="L98"><a href="#L98">  98</a> </span>
+<span class="line" id="L99"><a href="#L99">  99</a>         /* tangent-space to view-space */</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>         vec3 tangent = normalize(randomVector - normal*dot(randomVector, normal));</span>
+<span class="line" id="L101"><a href="#L101"> 101</a>         vec3 bitangent = cross(normal, tangent);</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>         mat3 TBN = mat3(tangent, bitangent, normal);</span>
+<span class="line" id="L103"><a href="#L103"> 103</a> </span>
+<span class="line" id="L104"><a href="#L104"> 104</a>         /* iterate over the sample kernel and calculate occlusion factor */</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>         // float occlusion = 0.0;</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>         for(int i = 0; i &lt; N_AO; ++i) {</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>             vec3 randomSample = TBN*samples[m*N_AO + i];</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>             randomSample = position + randomSample * radius;</span>
+<span class="line" id="L109"><a href="#L109"> 109</a> </span>
+<span class="line" id="L110"><a href="#L110"> 110</a>             vec4 sampleNDC = projection*vec4(randomSample, 1.);</span>
+<span class="line" id="L111"><a href="#L111"> 111</a>             sampleNDC.xyz /= sampleNDC.w; /* perspective division */</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>             vec2 sampleCoords = sampleNDC.xy*0.5 + 0.5;</span>
+<span class="line" id="L113"><a href="#L113"> 113</a> </span>
+<span class="line" id="L114"><a href="#L114"> 114</a>             float sampleDepth = texelFetch(positions, ivec2(sampleCoords * texsize), m).z;</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>             // float sampleDepth = texture(positions, sampleCoords).z;</span>
+<span class="line" id="L116"><a href="#L116"> 116</a> </span>
+<span class="line" id="L117"><a href="#L117"> 117</a>             /* range check &amp; accumulate */</span>
+<span class="line" id="L118"><a href="#L118"> 118</a>             // float rangeCheck = smoothstep(0.0, 1.0, radius/abs(position.z - sampleDepth));</span>
+<span class="line" id="L119"><a href="#L119"> 119</a>             float rangeCheck = 1.0; // do this to shadow at any distance</span>
+<span class="line" id="L120"><a href="#L120"> 120</a> </span>
+<span class="line" id="L121"><a href="#L121"> 121</a>             occlusion += (sampleDepth &gt;= randomSample.z + bias ? 1.0 : 0.0)*rangeCheck;</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>         }</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>     }</span>
+<span class="line" id="L124"><a href="#L124"> 124</a> </span>
+<span class="line" id="L125"><a href="#L125"> 125</a>     ambientOcclusion = 1.0 - (occlusion * invN * invMSAA);</span>
+<span class="line" id="L126"><a href="#L126"> 126</a> </span>
+<span class="line" id="L127"><a href="#L127"> 127</a>     #else</span>
+<span class="line" id="L128"><a href="#L128"> 128</a> </span>
+<span class="line" id="L129"><a href="#L129"> 129</a>     vec3 position = texture(positions, textureCoordinate).xyz;</span>
+<span class="line" id="L130"><a href="#L130"> 130</a>     // if(position.z == 0) {</span>
+<span class="line" id="L131"><a href="#L131"> 131</a>     //     ambientOcclusion = 1;</span>
+<span class="line" id="L132"><a href="#L132"> 132</a>     //     return;</span>
+<span class="line" id="L133"><a href="#L133"> 133</a>     // }</span>
+<span class="line" id="L134"><a href="#L134"> 134</a>     vec3 normal = normalize(texture(normals, textureCoordinate).xyz);</span>
+<span class="line" id="L135"><a href="#L135"> 135</a>     vec3 randomVector = normalize(texture(noise, textureCoordinate*noiseScale).xyz);</span>
+<span class="line" id="L136"><a href="#L136"> 136</a> </span>
+<span class="line" id="L137"><a href="#L137"> 137</a>     /* tangent-space to view-space */</span>
+<span class="line" id="L138"><a href="#L138"> 138</a>     vec3 tangent = normalize(randomVector - normal*dot(randomVector, normal));</span>
+<span class="line" id="L139"><a href="#L139"> 139</a>     vec3 bitangent = cross(normal, tangent);</span>
+<span class="line" id="L140"><a href="#L140"> 140</a>     mat3 TBN = mat3(tangent, bitangent, normal);</span>
+<span class="line" id="L141"><a href="#L141"> 141</a> </span>
+<span class="line" id="L142"><a href="#L142"> 142</a> </span>
+<span class="line" id="L143"><a href="#L143"> 143</a>     /* iterate over the sample kernel and calculate occlusion factor */</span>
+<span class="line" id="L144"><a href="#L144"> 144</a>     float occlusion = 0.0;</span>
+<span class="line" id="L145"><a href="#L145"> 145</a>     for(int i = 0; i &lt; SAMPLE_COUNT; ++i) {</span>
+<span class="line" id="L146"><a href="#L146"> 146</a>         vec3 randomSample = TBN*samples[i];</span>
+<span class="line" id="L147"><a href="#L147"> 147</a>         randomSample = position + randomSample * radius;</span>
+<span class="line" id="L148"><a href="#L148"> 148</a> </span>
+<span class="line" id="L149"><a href="#L149"> 149</a>         vec4 sampleNDC = projection*vec4(randomSample, 1.);</span>
+<span class="line" id="L150"><a href="#L150"> 150</a>         sampleNDC.xyz /= sampleNDC.w; /* perspective division */</span>
+<span class="line" id="L151"><a href="#L151"> 151</a>         vec2 sampleCoords = sampleNDC.xy*0.5 + 0.5;</span>
+<span class="line" id="L152"><a href="#L152"> 152</a>         float sampleDepth = texture(positions, sampleCoords).z;</span>
+<span class="line" id="L153"><a href="#L153"> 153</a> </span>
+<span class="line" id="L154"><a href="#L154"> 154</a>         /* range check &amp; accumulate */</span>
+<span class="line" id="L155"><a href="#L155"> 155</a>         float rangeCheck = smoothstep(0.0, 1.0, radius/abs(position.z - sampleDepth));</span>
+<span class="line" id="L156"><a href="#L156"> 156</a> </span>
+<span class="line" id="L157"><a href="#L157"> 157</a>         occlusion += (sampleDepth &gt;= randomSample.z + bias ? 1.0 : 0.0)*rangeCheck;</span>
+<span class="line" id="L158"><a href="#L158"> 158</a>     }</span>
+<span class="line" id="L159"><a href="#L159"> 159</a> </span>
+<span class="line" id="L160"><a href="#L160"> 160</a>     ambientOcclusion = 1.0 - (occlusion / float(SAMPLE_COUNT));</span>
+<span class="line" id="L161"><a href="#L161"> 161</a>     #endif</span>
+<span class="line" id="L162"><a href="#L162"> 162</a> }</span>
+</pre></html>

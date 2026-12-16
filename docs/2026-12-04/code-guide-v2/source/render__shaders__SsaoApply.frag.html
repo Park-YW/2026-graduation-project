@@ -1,0 +1,175 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>render/shaders/SsaoApply.frag</h1><p>셰이더 소스. 같은 이름의 C++ 래퍼에서 입력 버퍼와 호출 시점을 확인한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> /*</span>
+<span class="line" id="L2"><a href="#L2">   2</a>     This file is part of Magnum.</span>
+<span class="line" id="L3"><a href="#L3">   3</a> </span>
+<span class="line" id="L4"><a href="#L4">   4</a>     Original authors — credit is appreciated but not required:</span>
+<span class="line" id="L5"><a href="#L5">   5</a> </span>
+<span class="line" id="L6"><a href="#L6">   6</a>         2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020 —</span>
+<span class="line" id="L7"><a href="#L7">   7</a>             Vladimír Vondruš &lt;mosra@centrum.cz&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a>         2020 — Janos Meny &lt;janos.meny@gmail.com&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> </span>
+<span class="line" id="L10"><a href="#L10">  10</a>     This is free and unencumbered software released into the public domain.</span>
+<span class="line" id="L11"><a href="#L11">  11</a> </span>
+<span class="line" id="L12"><a href="#L12">  12</a>     Anyone is free to copy, modify, publish, use, compile, sell, or distribute</span>
+<span class="line" id="L13"><a href="#L13">  13</a>     this software, either in source code form or as a compiled binary, for any</span>
+<span class="line" id="L14"><a href="#L14">  14</a>     purpose, commercial or non-commercial, and by any means.</span>
+<span class="line" id="L15"><a href="#L15">  15</a> </span>
+<span class="line" id="L16"><a href="#L16">  16</a>     In jurisdictions that recognize copyright laws, the author or authors of</span>
+<span class="line" id="L17"><a href="#L17">  17</a>     this software dedicate any and all copyright interest in the software to</span>
+<span class="line" id="L18"><a href="#L18">  18</a>     the public domain. We make this dedication for the benefit of the public</span>
+<span class="line" id="L19"><a href="#L19">  19</a>     at large and to the detriment of our heirs and successors. We intend this</span>
+<span class="line" id="L20"><a href="#L20">  20</a>     dedication to be an overt act of relinquishment in perpetuity of all</span>
+<span class="line" id="L21"><a href="#L21">  21</a>     present and future rights to this software under copyright law.</span>
+<span class="line" id="L22"><a href="#L22">  22</a> </span>
+<span class="line" id="L23"><a href="#L23">  23</a>     THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR</span>
+<span class="line" id="L24"><a href="#L24">  24</a>     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,</span>
+<span class="line" id="L25"><a href="#L25">  25</a>     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL</span>
+<span class="line" id="L26"><a href="#L26">  26</a>     THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER</span>
+<span class="line" id="L27"><a href="#L27">  27</a>     IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN</span>
+<span class="line" id="L28"><a href="#L28">  28</a>     CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</span>
+<span class="line" id="L29"><a href="#L29">  29</a> */</span>
+<span class="line" id="L30"><a href="#L30">  30</a> </span>
+<span class="line" id="L31"><a href="#L31">  31</a> in vec2 textureCoordinate;</span>
+<span class="line" id="L32"><a href="#L32">  32</a> </span>
+<span class="line" id="L33"><a href="#L33">  33</a> #ifdef MSAA</span>
+<span class="line" id="L34"><a href="#L34">  34</a> uniform sampler2DMS positionTexture; </span>
+<span class="line" id="L35"><a href="#L35">  35</a> uniform sampler2DMS albedoTexture;</span>
+<span class="line" id="L36"><a href="#L36">  36</a> #define invMSAA 1.0/MSAA</span>
+<span class="line" id="L37"><a href="#L37">  37</a> vec4 textureMSavg(sampler2DMS sampler, ivec2 P) {</span>
+<span class="line" id="L38"><a href="#L38">  38</a>     vec4 val = vec4(0.0);</span>
+<span class="line" id="L39"><a href="#L39">  39</a>     for (int i = 0; i &lt; MSAA; i++)</span>
+<span class="line" id="L40"><a href="#L40">  40</a>         val += texelFetch(sampler, P, i);</span>
+<span class="line" id="L41"><a href="#L41">  41</a>     return val * invMSAA;</span>
+<span class="line" id="L42"><a href="#L42">  42</a> }</span>
+<span class="line" id="L43"><a href="#L43">  43</a> #else</span>
+<span class="line" id="L44"><a href="#L44">  44</a> uniform sampler2D positionTexture;</span>
+<span class="line" id="L45"><a href="#L45">  45</a> uniform sampler2D albedoTexture;</span>
+<span class="line" id="L46"><a href="#L46">  46</a> #endif</span>
+<span class="line" id="L47"><a href="#L47">  47</a> uniform sampler2D ambientOcclusionTexture;</span>
+<span class="line" id="L48"><a href="#L48">  48</a> </span>
+<span class="line" id="L49"><a href="#L49">  49</a> // uniform sampler2D normalTexture;</span>
+<span class="line" id="L50"><a href="#L50">  50</a> // uniform vec3 lightPosition;</span>
+<span class="line" id="L51"><a href="#L51">  51</a> // uniform vec3 lightColor;</span>
+<span class="line" id="L52"><a href="#L52">  52</a> // uniform float shininess;</span>
+<span class="line" id="L53"><a href="#L53">  53</a> // uniform vec3 specularColor;</span>
+<span class="line" id="L54"><a href="#L54">  54</a> </span>
+<span class="line" id="L55"><a href="#L55">  55</a> out vec4 fragmentColor;</span>
+<span class="line" id="L56"><a href="#L56">  56</a> </span>
+<span class="line" id="L57"><a href="#L57">  57</a> uniform int ao_blur_radius = 2;</span>
+<span class="line" id="L58"><a href="#L58">  58</a> uniform float ao_blur_feature = 1.0; // exp(-dz^2/2sigmafeature^2) = exp(-dz^2/2 blur_feature^2)</span>
+<span class="line" id="L59"><a href="#L59">  59</a> uniform float ao_pow = 4.0;</span>
+<span class="line" id="L60"><a href="#L60">  60</a> </span>
+<span class="line" id="L61"><a href="#L61">  61</a> // bilateral filter:</span>
+<span class="line" id="L62"><a href="#L62">  62</a> // If(xi) = 1/Wp sum_j ( I(xj) fr(|I(xi)-I(xj)|) gs(|xi-xj|) )</span>
+<span class="line" id="L63"><a href="#L63">  63</a> // Wp = sum_j ( fr(|I(xi)-I(xj)|) gs(|xi-xj) )</span>
+<span class="line" id="L64"><a href="#L64">  64</a> </span>
+<span class="line" id="L65"><a href="#L65">  65</a> // joint bilateral filter: ubstead if using main signal difference in weight, use other signal&#x27;s dif</span>
+<span class="line" id="L66"><a href="#L66">  66</a> // If(xi) = 1/W sum_j ( I(xj) w(xi,xj) )</span>
+<span class="line" id="L67"><a href="#L67">  67</a> //          w: wx(i,j) wy(zi,zj)  instead of wy(xi,xj)</span>
+<span class="line" id="L68"><a href="#L68">  68</a> //https://bartwronski.com/2019/09/22/local-linear-models-guided-filter/</span>
+<span class="line" id="L69"><a href="#L69">  69</a> // w: exp( - (dij)^2/(2 sigd^2) - dz^2/(2 sigr^2) ) </span>
+<span class="line" id="L70"><a href="#L70">  70</a> </span>
+<span class="line" id="L71"><a href="#L71">  71</a> float bilateral_weight() {</span>
+<span class="line" id="L72"><a href="#L72">  72</a>     float w = 0.0;</span>
+<span class="line" id="L73"><a href="#L73">  73</a>     return w;</span>
+<span class="line" id="L74"><a href="#L74">  74</a> }</span>
+<span class="line" id="L75"><a href="#L75">  75</a> </span>
+<span class="line" id="L76"><a href="#L76">  76</a> // https://stackoverflow.com/a/17897228</span>
+<span class="line" id="L77"><a href="#L77">  77</a> vec3 rgb2hsv(vec3 c)</span>
+<span class="line" id="L78"><a href="#L78">  78</a> {</span>
+<span class="line" id="L79"><a href="#L79">  79</a>     vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);</span>
+<span class="line" id="L80"><a href="#L80">  80</a>     vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));</span>
+<span class="line" id="L81"><a href="#L81">  81</a>     vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));</span>
+<span class="line" id="L82"><a href="#L82">  82</a> </span>
+<span class="line" id="L83"><a href="#L83">  83</a>     float d = q.x - min(q.w, q.y);</span>
+<span class="line" id="L84"><a href="#L84">  84</a>     float e = 1.0e-10;</span>
+<span class="line" id="L85"><a href="#L85">  85</a>     return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);</span>
+<span class="line" id="L86"><a href="#L86">  86</a> }</span>
+<span class="line" id="L87"><a href="#L87">  87</a> vec3 hsv2rgb(vec3 c)</span>
+<span class="line" id="L88"><a href="#L88">  88</a> {</span>
+<span class="line" id="L89"><a href="#L89">  89</a>     vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);</span>
+<span class="line" id="L90"><a href="#L90">  90</a>     vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);</span>
+<span class="line" id="L91"><a href="#L91">  91</a>     return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);</span>
+<span class="line" id="L92"><a href="#L92">  92</a> }</span>
+<span class="line" id="L93"><a href="#L93">  93</a> </span>
+<span class="line" id="L94"><a href="#L94">  94</a> void main()</span>
+<span class="line" id="L95"><a href="#L95">  95</a> {</span>
+<span class="line" id="L96"><a href="#L96">  96</a> </span>
+<span class="line" id="L97"><a href="#L97">  97</a> #ifdef MSAA</span>
+<span class="line" id="L98"><a href="#L98">  98</a>     float blurredOcclusion = texture(ambientOcclusionTexture, textureCoordinate).x;</span>
+<span class="line" id="L99"><a href="#L99">  99</a>     blurredOcclusion = pow(blurredOcclusion, ao_pow);</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>     #ifndef DRAW_OCCLUSION_FACTOR </span>
+<span class="line" id="L101"><a href="#L101"> 101</a>     vec3 albedo = textureMSavg(albedoTexture, ivec2(textureCoordinate*textureSize(albedoTexture))).rgb;</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>     fragmentColor.rgb = albedo*blurredOcclusion;</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>     #else</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>     fragmentColor.rgb = vec3(blurredOcclusion);</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>     #endif</span>
+<span class="line" id="L106"><a href="#L106"> 106</a> </span>
+<span class="line" id="L107"><a href="#L107"> 107</a>     return; // MSAA blur not implemented ...</span>
+<span class="line" id="L108"><a href="#L108"> 108</a> #else</span>
+<span class="line" id="L109"><a href="#L109"> 109</a> </span>
+<span class="line" id="L110"><a href="#L110"> 110</a> </span>
+<span class="line" id="L111"><a href="#L111"> 111</a>     /* retrieve data from gbuffer */</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>     vec3 position = texture(positionTexture, textureCoordinate).rgb;</span>
+<span class="line" id="L113"><a href="#L113"> 113</a> </span>
+<span class="line" id="L114"><a href="#L114"> 114</a> #ifndef DRAW_OCCLUSION_FACTOR</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>     // vec3 normal = texture(normalTexture, textureCoordinate).rgb;</span>
+<span class="line" id="L116"><a href="#L116"> 116</a>     vec3 albedo = texture(albedoTexture, textureCoordinate).rgb;</span>
+<span class="line" id="L117"><a href="#L117"> 117</a> #endif</span>
+<span class="line" id="L118"><a href="#L118"> 118</a> </span>
+<span class="line" id="L119"><a href="#L119"> 119</a> </span>
+<span class="line" id="L120"><a href="#L120"> 120</a> </span>
+<span class="line" id="L121"><a href="#L121"> 121</a>     // /* average blur occlusion factor */</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>     vec2 texelSize = 1.0 / vec2(textureSize(ambientOcclusionTexture, 0));</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>     // float blurredOcclusion = 0.0;</span>
+<span class="line" id="L124"><a href="#L124"> 124</a>     // for (int x = -ao_blur_radius; x &lt;= ao_blur_radius; ++x) {</span>
+<span class="line" id="L125"><a href="#L125"> 125</a>     //     for (int y = -ao_blur_radius; y &lt;= ao_blur_radius; ++y) {</span>
+<span class="line" id="L126"><a href="#L126"> 126</a>     //         vec2 offset = vec2(float(x), float(y)) * texelSize;</span>
+<span class="line" id="L127"><a href="#L127"> 127</a>     //         blurredOcclusion += texture(ambientOcclusionTexture, textureCoordinate + offset).x;</span>
+<span class="line" id="L128"><a href="#L128"> 128</a>     //     }</span>
+<span class="line" id="L129"><a href="#L129"> 129</a>     // }</span>
+<span class="line" id="L130"><a href="#L130"> 130</a>     // blurredOcclusion /= float((ao_blur_radius*2 + 1)*(ao_blur_radius*2 + 1));</span>
+<span class="line" id="L131"><a href="#L131"> 131</a> </span>
+<span class="line" id="L132"><a href="#L132"> 132</a>     float blurredOcclusion = 0.0;</span>
+<span class="line" id="L133"><a href="#L133"> 133</a> </span>
+<span class="line" id="L134"><a href="#L134"> 134</a>     if (ao_blur_radius &gt; 0) {</span>
+<span class="line" id="L135"><a href="#L135"> 135</a>         float wtotal = 0.0;</span>
+<span class="line" id="L136"><a href="#L136"> 136</a> </span>
+<span class="line" id="L137"><a href="#L137"> 137</a>         // sigma from radius for gaussian</span>
+<span class="line" id="L138"><a href="#L138"> 138</a>         /*const*/ float BlurSigma = float(ao_blur_radius) * 0.5;</span>
+<span class="line" id="L139"><a href="#L139"> 139</a>         /*const*/ float BlurFalloff = 1.0 / (2.0*BlurSigma*BlurSigma);</span>
+<span class="line" id="L140"><a href="#L140"> 140</a>         /*const*/ float BlurFeatureFalloff = 0.5 * ao_blur_feature*ao_blur_feature;</span>
+<span class="line" id="L141"><a href="#L141"> 141</a> </span>
+<span class="line" id="L142"><a href="#L142"> 142</a>         for (int i = -ao_blur_radius; i &lt;= ao_blur_radius; ++i) {</span>
+<span class="line" id="L143"><a href="#L143"> 143</a>             for (int j = -ao_blur_radius; j &lt;= ao_blur_radius; ++j) {</span>
+<span class="line" id="L144"><a href="#L144"> 144</a>                 vec2 uvij = textureCoordinate + vec2(i,j) * texelSize;</span>
+<span class="line" id="L145"><a href="#L145"> 145</a>                 float w = 1.0;</span>
+<span class="line" id="L146"><a href="#L146"> 146</a>                 float exponent = (i*i+j*j)*BlurFalloff;</span>
+<span class="line" id="L147"><a href="#L147"> 147</a>                 if (ao_blur_feature &gt; 0.00001) {</span>
+<span class="line" id="L148"><a href="#L148"> 148</a>                     // TODO gl_FragCoord.z ?</span>
+<span class="line" id="L149"><a href="#L149"> 149</a>                     float dz = texture(positionTexture, uvij).z - position.z;</span>
+<span class="line" id="L150"><a href="#L150"> 150</a>                     exponent -= dz*dz*BlurFeatureFalloff;</span>
+<span class="line" id="L151"><a href="#L151"> 151</a>                 }</span>
+<span class="line" id="L152"><a href="#L152"> 152</a>                 w = exp(exponent);</span>
+<span class="line" id="L153"><a href="#L153"> 153</a>                 // exp( - (dij)^2/(2 sigd^2) - dz^2/(2 sigr^2) ) </span>
+<span class="line" id="L154"><a href="#L154"> 154</a>                 blurredOcclusion += w * texture(ambientOcclusionTexture, uvij).x;</span>
+<span class="line" id="L155"><a href="#L155"> 155</a>                 wtotal += w;</span>
+<span class="line" id="L156"><a href="#L156"> 156</a>             }</span>
+<span class="line" id="L157"><a href="#L157"> 157</a>         }</span>
+<span class="line" id="L158"><a href="#L158"> 158</a>         blurredOcclusion /= wtotal;</span>
+<span class="line" id="L159"><a href="#L159"> 159</a>     } else {</span>
+<span class="line" id="L160"><a href="#L160"> 160</a>         blurredOcclusion = texture(ambientOcclusionTexture, textureCoordinate).x;</span>
+<span class="line" id="L161"><a href="#L161"> 161</a>     }</span>
+<span class="line" id="L162"><a href="#L162"> 162</a> </span>
+<span class="line" id="L163"><a href="#L163"> 163</a>     // ssao power to strengthen effect</span>
+<span class="line" id="L164"><a href="#L164"> 164</a>     blurredOcclusion = pow(blurredOcclusion, ao_pow); </span>
+<span class="line" id="L165"><a href="#L165"> 165</a> </span>
+<span class="line" id="L166"><a href="#L166"> 166</a> #ifndef DRAW_OCCLUSION_FACTOR</span>
+<span class="line" id="L167"><a href="#L167"> 167</a>     fragmentColor.rgb = albedo*blurredOcclusion;</span>
+<span class="line" id="L168"><a href="#L168"> 168</a> #else</span>
+<span class="line" id="L169"><a href="#L169"> 169</a>     fragmentColor.rgb = vec3(blurredOcclusion);</span>
+<span class="line" id="L170"><a href="#L170"> 170</a> #endif</span>
+<span class="line" id="L171"><a href="#L171"> 171</a> </span>
+<span class="line" id="L172"><a href="#L172"> 172</a> #endif</span>
+<span class="line" id="L173"><a href="#L173"> 173</a> }</span>
+<span class="line" id="L174"><a href="#L174"> 174</a> </span>
+</pre></html>

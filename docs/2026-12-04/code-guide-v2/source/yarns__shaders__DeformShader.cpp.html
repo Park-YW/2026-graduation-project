@@ -1,0 +1,62 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>yarns/shaders/DeformShader.cpp</h1><p>실 정점의 국소 변형을 계산하는 Compute Shader의 C++ 래퍼다. 버퍼 연결·uniform·dispatch를 담당하고 실제 병렬 수식은 .comp에 있다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #include &quot;DeformShader.h&quot;</span>
+<span class="line" id="L2"><a href="#L2">   2</a> </span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &lt;Corrade/Containers/Array.h&gt;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;Corrade/Containers/Reference.h&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;Corrade/Utility/FormatStl.h&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;Corrade/Utility/Resource.h&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> #include &lt;Magnum/GL/Context.h&gt;</span>
+<span class="line" id="L8"><a href="#L8">   8</a> #include &lt;Magnum/GL/GL.h&gt;</span>
+<span class="line" id="L9"><a href="#L9">   9</a> #include &lt;Magnum/GL/Shader.h&gt;</span>
+<span class="line" id="L10"><a href="#L10">  10</a> #include &lt;Magnum/GL/Version.h&gt;</span>
+<span class="line" id="L11"><a href="#L11">  11</a> #include &lt;Magnum/Math/Vector3.h&gt;</span>
+<span class="line" id="L12"><a href="#L12">  12</a> </span>
+<span class="line" id="L13"><a href="#L13">  13</a> #include &lt;cmath&gt;</span>
+<span class="line" id="L14"><a href="#L14">  14</a> #include &lt;string&gt;</span>
+<span class="line" id="L15"><a href="#L15">  15</a> </span>
+<span class="line" id="L16"><a href="#L16">  16</a> #include &quot;ShaderSettings.h&quot;</span>
+<span class="line" id="L17"><a href="#L17">  17</a> </span>
+<span class="line" id="L18"><a href="#L18">  18</a> using namespace Magnum;</span>
+<span class="line" id="L19"><a href="#L19">  19</a> </span>
+<span class="line" id="L20"><a href="#L20">  20</a> DeformShader::DeformShader() {</span>
+<span class="line" id="L21"><a href="#L21">  21</a>   const Utility::Resource rs{&quot;compute-shaders&quot;};</span>
+<span class="line" id="L22"><a href="#L22">  22</a> </span>
+<span class="line" id="L23"><a href="#L23">  23</a>   MAGNUM_ASSERT_GL_VERSION_SUPPORTED(GL::Version::GL430);</span>
+<span class="line" id="L24"><a href="#L24">  24</a>   GL::Shader comp{GL::Version::GL430, GL::Shader::Type::Compute};</span>
+<span class="line" id="L25"><a href="#L25">  25</a>   comp.addSource(&quot;#define DEFORMSHADER_WRKGRPSIZE &quot; +</span>
+<span class="line" id="L26"><a href="#L26">  26</a>                  std::to_string(DEFORMSHADER_WRKGRPSIZE) + &quot;\n&quot;);</span>
+<span class="line" id="L27"><a href="#L27">  27</a>   comp.addSource(rs.get(&quot;DeformShader.comp&quot;));</span>
+<span class="line" id="L28"><a href="#L28">  28</a> </span>
+<span class="line" id="L29"><a href="#L29">  29</a>   CORRADE_INTERNAL_ASSERT_OUTPUT(comp.compile());</span>
+<span class="line" id="L30"><a href="#L30">  30</a>   attachShaders({comp});</span>
+<span class="line" id="L31"><a href="#L31">  31</a> </span>
+<span class="line" id="L32"><a href="#L32">  32</a>   CORRADE_INTERNAL_ASSERT_OUTPUT(link());</span>
+<span class="line" id="L33"><a href="#L33">  33</a> </span>
+<span class="line" id="L34"><a href="#L34">  34</a>   _deformUniform     = uniformLocation(&quot;deform_reference&quot;);</span>
+<span class="line" id="L35"><a href="#L35">  35</a>   _linearizedBending = uniformLocation(&quot;linearized_bending&quot;);</span>
+<span class="line" id="L36"><a href="#L36">  36</a>   _minEig            = uniformLocation(&quot;min_eig&quot;);</span>
+<span class="line" id="L37"><a href="#L37">  37</a>   _numVertsUniform   = uniformLocation(&quot;num_vertices&quot;);</span>
+<span class="line" id="L38"><a href="#L38">  38</a> }</span>
+<span class="line" id="L39"><a href="#L39">  39</a> </span>
+<span class="line" id="L40"><a href="#L40">  40</a> void DeformShader::compute(size_t N, Magnum::GL::Buffer &amp;Xws,</span>
+<span class="line" id="L41"><a href="#L41">  41</a>                            Magnum::GL::Buffer &amp;Xms, Magnum::GL::Buffer &amp;B0,</span>
+<span class="line" id="L42"><a href="#L42">  42</a>                            Magnum::GL::Buffer &amp;mS, Magnum::GL::Buffer &amp;mFms,</span>
+<span class="line" id="L43"><a href="#L43">  43</a>                            Magnum::GL::Buffer &amp;texHeader,</span>
+<span class="line" id="L44"><a href="#L44">  44</a>                            Magnum::GL::Buffer &amp;texData, float deform_reference,</span>
+<span class="line" id="L45"><a href="#L45">  45</a>                            float linearized_bending, float min_eig) {</span>
+<span class="line" id="L46"><a href="#L46">  46</a>   Xws.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::XwsBuffer);</span>
+<span class="line" id="L47"><a href="#L47">  47</a>   Xms.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::XmsBuffer);</span>
+<span class="line" id="L48"><a href="#L48">  48</a>   B0.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::Bary0Buffer);</span>
+<span class="line" id="L49"><a href="#L49">  49</a>   mS.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::MeshStrainBuffer);</span>
+<span class="line" id="L50"><a href="#L50">  50</a>   mFms.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::MeshFmsBuffer);</span>
+<span class="line" id="L51"><a href="#L51">  51</a>   texHeader.bind(Magnum::GL::Buffer::Target::ShaderStorage,</span>
+<span class="line" id="L52"><a href="#L52">  52</a>                  SSBO::TexAxesBuffer);</span>
+<span class="line" id="L53"><a href="#L53">  53</a>   texData.bind(Magnum::GL::Buffer::Target::ShaderStorage, SSBO::TexDataBuffer);</span>
+<span class="line" id="L54"><a href="#L54">  54</a>   setUniform(_deformUniform, deform_reference);</span>
+<span class="line" id="L55"><a href="#L55">  55</a>   setUniform(_linearizedBending, linearized_bending);</span>
+<span class="line" id="L56"><a href="#L56">  56</a>   setUniform(_minEig, min_eig);</span>
+<span class="line" id="L57"><a href="#L57">  57</a>   setUniform(_numVertsUniform, uint32_t(N));</span>
+<span class="line" id="L58"><a href="#L58">  58</a> </span>
+<span class="line" id="L59"><a href="#L59">  59</a>   dispatchCompute(Magnum::Vector3ui{</span>
+<span class="line" id="L60"><a href="#L60">  60</a>       uint32_t(std::ceil(N * 1.0f / DEFORMSHADER_WRKGRPSIZE)), 1, 1});</span>
+<span class="line" id="L61"><a href="#L61">  61</a> }</span>
+</pre></html>

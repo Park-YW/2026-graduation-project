@@ -1,0 +1,44 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>mesh/SequenceProjection.h</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>mesh/SequenceProjection.h</h1><p>2026-12-04 소스 스냅샷 · 43줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#pragma once</span>
+<span class="line" id="L2"><a href="#L2">2</a>#include &lt;Simulation/CubicSDFCollisionDetection.h&gt;</span>
+<span class="line" id="L3"><a href="#L3">3</a>#include &lt;chrono&gt;</span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &lt;cstdlib&gt;</span>
+<span class="line" id="L5"><a href="#L5">5</a>#include &lt;fstream&gt;</span>
+<span class="line" id="L6"><a href="#L6">6</a>#include &lt;iomanip&gt;</span>
+<span class="line" id="L7"><a href="#L7">7</a>#include &lt;limits&gt;</span>
+<span class="line" id="L8"><a href="#L8">8</a>namespace orderstudy {</span>
+<span class="line" id="L9"><a href="#L9">9</a>using Grid=PBD::CubicSDFCollisionDetection::Grid;</span>
+<span class="line" id="L10"><a href="#L10">10</a>inline bool project(const Grid&amp; grid,Eigen::Vector3d&amp; x,double d,double margin){</span>
+<span class="line" id="L11"><a href="#L11">11</a> if(d&gt;=margin)return false;</span>
+<span class="line" id="L12"><a href="#L12">12</a> const auto orig=x;</span>
+<span class="line" id="L13"><a href="#L13">13</a> for(int it=0;it&lt;12&amp;&amp;d&lt;margin;++it){</span>
+<span class="line" id="L14"><a href="#L14">14</a>  Eigen::Vector3d g;grid.interpolate(0,x,&amp;g);</span>
+<span class="line" id="L15"><a href="#L15">15</a>  if(!g.allFinite()||g.squaredNorm()&lt;1e-12)break;</span>
+<span class="line" id="L16"><a href="#L16">16</a>  Eigen::Vector3d step=(margin+2e-6-d)*g/g.squaredNorm();</span>
+<span class="line" id="L17"><a href="#L17">17</a>  bool improved=false;</span>
+<span class="line" id="L18"><a href="#L18">18</a>  for(int half=0;half&lt;9;++half){</span>
+<span class="line" id="L19"><a href="#L19">19</a>   Eigen::Vector3d trial=(x+step).cast&lt;float&gt;().cast&lt;double&gt;();</span>
+<span class="line" id="L20"><a href="#L20">20</a>   double nd=grid.interpolate(0,trial);</span>
+<span class="line" id="L21"><a href="#L21">21</a>   if(nd&lt;1e100&amp;&amp;nd&gt;d){x=trial;d=nd;improved=true;break;}</span>
+<span class="line" id="L22"><a href="#L22">22</a>   step*=.5;</span>
+<span class="line" id="L23"><a href="#L23">23</a>  }</span>
+<span class="line" id="L24"><a href="#L24">24</a>  if(!improved)break;</span>
+<span class="line" id="L25"><a href="#L25">25</a> }</span>
+<span class="line" id="L26"><a href="#L26">26</a> if(d&lt;margin){</span>
+<span class="line" id="L27"><a href="#L27">27</a>  double best=1e100;auto target=x;</span>
+<span class="line" id="L28"><a href="#L28">28</a>  for(int axis=0;axis&lt;3;++axis)for(int sign:{-1,1}){</span>
+<span class="line" id="L29"><a href="#L29">29</a>   Eigen::Vector3d dir=Eigen::Vector3d::Unit(axis)*sign;</span>
+<span class="line" id="L30"><a href="#L30">30</a>   for(double radius=.00025;radius&lt;=.064;radius*=2){</span>
+<span class="line" id="L31"><a href="#L31">31</a>    if(radius&gt;=best)break;</span>
+<span class="line" id="L32"><a href="#L32">32</a>    double nd=grid.interpolate(0,x+radius*dir);</span>
+<span class="line" id="L33"><a href="#L33">33</a>    if(nd&lt;margin+2e-6||nd&gt;=1e100)continue;</span>
+<span class="line" id="L34"><a href="#L34">34</a>    double lo=0,hi=radius;</span>
+<span class="line" id="L35"><a href="#L35">35</a>    for(int j=0;j&lt;16;++j){double mid=(lo+hi)/2;double val=grid.interpolate(0,x+mid*dir);if(val&gt;=margin+2e-6&amp;&amp;val&lt;1e100)hi=mid;else lo=mid;}</span>
+<span class="line" id="L36"><a href="#L36">36</a>    best=hi;target=x+hi*dir;break;</span>
+<span class="line" id="L37"><a href="#L37">37</a>   }</span>
+<span class="line" id="L38"><a href="#L38">38</a>  }</span>
+<span class="line" id="L39"><a href="#L39">39</a>  x=target.cast&lt;float&gt;().cast&lt;double&gt;();</span>
+<span class="line" id="L40"><a href="#L40">40</a> }</span>
+<span class="line" id="L41"><a href="#L41">41</a> return (x-orig).squaredNorm()&gt;0;</span>
+<span class="line" id="L42"><a href="#L42">42</a>}</span>
+<span class="line" id="L43"><a href="#L43">43</a>}</span>
+</pre></main></html>

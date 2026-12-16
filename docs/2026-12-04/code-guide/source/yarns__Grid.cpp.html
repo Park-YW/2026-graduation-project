@@ -1,0 +1,215 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>yarns/Grid.cpp</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>yarns/Grid.cpp</h1><p>2026-12-04 소스 스냅샷 · 214줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#include &quot;Grid.h&quot;</span>
+<span class="line" id="L2"><a href="#L2">2</a></span>
+<span class="line" id="L3"><a href="#L3">3</a>#include &quot;../utils/debug_logging.h&quot;</span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &quot;../utils/threadutils.h&quot;</span>
+<span class="line" id="L5"><a href="#L5">5</a></span>
+<span class="line" id="L6"><a href="#L6">6</a>// def rotate(edge):</span>
+<span class="line" id="L7"><a href="#L7">7</a>//     return np.array([-edge[1], edge[0]])</span>
+<span class="line" id="L8"><a href="#L8">8</a></span>
+<span class="line" id="L9"><a href="#L9">9</a>// check if a triangle and a 2D AABB overlap</span>
+<span class="line" id="L10"><a href="#L10">10</a>// 2D version of https://stackoverflow.com/a/17503268</span>
+<span class="line" id="L11"><a href="#L11">11</a>bool intersect_box_tri(const Matrix2s&amp; box,</span>
+<span class="line" id="L12"><a href="#L12">12</a>                       const Eigen::Matrix&lt;scalar, 3, 2, Eigen::RowMajor&gt;&amp; tri,</span>
+<span class="line" id="L13"><a href="#L13">13</a>                       bool check_aabb);</span>
+<span class="line" id="L14"><a href="#L14">14</a>bool intersect_box_tri(const Matrix2s&amp; box,</span>
+<span class="line" id="L15"><a href="#L15">15</a>                       const Eigen::Matrix&lt;scalar, 3, 2, Eigen::RowMajor&gt;&amp; tri,</span>
+<span class="line" id="L16"><a href="#L16">16</a>                       bool check_aabb) {</span>
+<span class="line" id="L17"><a href="#L17">17</a>  // box: [[xmin, xmax],[ymin,ymax]]</span>
+<span class="line" id="L18"><a href="#L18">18</a>  // tri: [xyz xyz xyz]</span>
+<span class="line" id="L19"><a href="#L19">19</a></span>
+<span class="line" id="L20"><a href="#L20">20</a>  if (check_aabb) {</span>
+<span class="line" id="L21"><a href="#L21">21</a>    for (int i = 0; i &lt; 2; ++i) {</span>
+<span class="line" id="L22"><a href="#L22">22</a>      scalar t0 = tri.col(i).minCoeff();</span>
+<span class="line" id="L23"><a href="#L23">23</a>      scalar t1 = tri.col(i).maxCoeff();</span>
+<span class="line" id="L24"><a href="#L24">24</a>      if (t0 &gt; box(i, 1) || t1 &lt; box(i, 0))</span>
+<span class="line" id="L25"><a href="#L25">25</a>        return false;</span>
+<span class="line" id="L26"><a href="#L26">26</a>    }</span>
+<span class="line" id="L27"><a href="#L27">27</a>  }</span>
+<span class="line" id="L28"><a href="#L28">28</a></span>
+<span class="line" id="L29"><a href="#L29">29</a>  // for each triangle edge</span>
+<span class="line" id="L30"><a href="#L30">30</a>  // project onto its normal a: the two samey verts of the edge, the</span>
+<span class="line" id="L31"><a href="#L31">31</a>  // opposing vert -&gt; [t0, t1] # project box half-lengths to compute a</span>
+<span class="line" id="L32"><a href="#L32">32</a>  // &quot;radius&quot; fast and agnostic of position # hx = xlength/2, hy = ylength/2</span>
+<span class="line" id="L33"><a href="#L33">33</a>  // r = hx * |ax| + hy * |ay|</span>
+<span class="line" id="L34"><a href="#L34">34</a>  // also project box center c = mid . a</span>
+<span class="line" id="L35"><a href="#L35">35</a>  // if min(t0,t1) &gt;  c + r or max(t0,t1) &lt; c - r: return false; not</span>
+<span class="line" id="L36"><a href="#L36">36</a>  // intersecting</span>
+<span class="line" id="L37"><a href="#L37">37</a>  Vector2s m, e, a;</span>
+<span class="line" id="L38"><a href="#L38">38</a>  scalar t0, t1, r, c;</span>
+<span class="line" id="L39"><a href="#L39">39</a></span>
+<span class="line" id="L40"><a href="#L40">40</a>  scalar hx = scalar(0.5) * (box(0, 1) - box(0, 0));</span>
+<span class="line" id="L41"><a href="#L41">41</a>  scalar hy = scalar(0.5) * (box(1, 1) - box(1, 0));</span>
+<span class="line" id="L42"><a href="#L42">42</a>  m &lt;&lt; box(0, 0) + hx, box(1, 0) + hy;</span>
+<span class="line" id="L43"><a href="#L43">43</a>  for (int i = 0; i &lt; 3; ++i) {</span>
+<span class="line" id="L44"><a href="#L44">44</a>    e = tri.row((i + 1) % 3) - tri.row(i);</span>
+<span class="line" id="L45"><a href="#L45">45</a>    a &lt;&lt; -e(1), e(0);                  // edge normal</span>
+<span class="line" id="L46"><a href="#L46">46</a>    t0 = tri.row((i + 2) % 3).dot(a);  // projected opposing vertex</span>
+<span class="line" id="L47"><a href="#L47">47</a>    t1 = tri.row(i).dot(a);  // projected incident vertex (same for both)</span>
+<span class="line" id="L48"><a href="#L48">48</a>    if (t0 &gt; t1)</span>
+<span class="line" id="L49"><a href="#L49">49</a>      std::swap(t0, t1);</span>
+<span class="line" id="L50"><a href="#L50">50</a>    r = hx * std::abs(a[0]) + hy * std::abs(a[1]);  // projected box radius</span>
+<span class="line" id="L51"><a href="#L51">51</a>    c = m.dot(a);                                   // projected box center</span>
+<span class="line" id="L52"><a href="#L52">52</a>    if (t0 &gt; c + r || t1 &lt; c - r)</span>
+<span class="line" id="L53"><a href="#L53">53</a>      return false;</span>
+<span class="line" id="L54"><a href="#L54">54</a>  }</span>
+<span class="line" id="L55"><a href="#L55">55</a></span>
+<span class="line" id="L56"><a href="#L56">56</a>  return true;</span>
+<span class="line" id="L57"><a href="#L57">57</a>}</span>
+<span class="line" id="L58"><a href="#L58">58</a></span>
+<span class="line" id="L59"><a href="#L59">59</a>Vector2s Grid::lowerLeft(int i, int j) const {</span>
+<span class="line" id="L60"><a href="#L60">60</a>  Vector2s ll;</span>
+<span class="line" id="L61"><a href="#L61">61</a>  ll &lt;&lt; cx * j, cy * i;</span>
+<span class="line" id="L62"><a href="#L62">62</a>  ll += offset;</span>
+<span class="line" id="L63"><a href="#L63">63</a>  return ll;</span>
+<span class="line" id="L64"><a href="#L64">64</a>}</span>
+<span class="line" id="L65"><a href="#L65">65</a></span>
+<span class="line" id="L66"><a href="#L66">66</a>void Grid::fromTiling(const Mesh&amp; mesh, const PYP&amp; pyp) {</span>
+<span class="line" id="L67"><a href="#L67">67</a>  if (mesh.empty()) {</span>
+<span class="line" id="L68"><a href="#L68">68</a>    nx = ny = 0;</span>
+<span class="line" id="L69"><a href="#L69">69</a>    cx = cy = 0;</span>
+<span class="line" id="L70"><a href="#L70">70</a>    offset &lt;&lt; 0, 0;</span>
+<span class="line" id="L71"><a href="#L71">71</a>    pivot &lt;&lt; 0, 0;</span>
+<span class="line" id="L72"><a href="#L72">72</a>    return;</span>
+<span class="line" id="L73"><a href="#L73">73</a>  }</span>
+<span class="line" id="L74"><a href="#L74">74</a></span>
+<span class="line" id="L75"><a href="#L75">75</a>  // compute uv bounds</span>
+<span class="line" id="L76"><a href="#L76">76</a>  const auto&amp; Uc  = mesh.U.cpu();</span>
+<span class="line" id="L77"><a href="#L77">77</a>  Vector2s uv_min = Uc[0].map();</span>
+<span class="line" id="L78"><a href="#L78">78</a>  Vector2s uv_max = uv_min;</span>
+<span class="line" id="L79"><a href="#L79">79</a>  uv_min = threadutils::parallel_reduce(Uc.size(), uv_min, </span>
+<span class="line" id="L80"><a href="#L80">80</a>    [&amp;](Vector2s&amp; reduced, int i) { reduced = reduced.cwiseMin(Uc[i].map()); },</span>
+<span class="line" id="L81"><a href="#L81">81</a>    [](const Vector2s&amp; A, const Vector2s&amp; B){ return A.cwiseMin(B); }</span>
+<span class="line" id="L82"><a href="#L82">82</a>  );</span>
+<span class="line" id="L83"><a href="#L83">83</a>  uv_max = threadutils::parallel_reduce(Uc.size(), uv_max, </span>
+<span class="line" id="L84"><a href="#L84">84</a>    [&amp;](Vector2s&amp; reduced, int i) { reduced = reduced.cwiseMax(Uc[i].map()); },</span>
+<span class="line" id="L85"><a href="#L85">85</a>    [](const Vector2s&amp; A, const Vector2s&amp; B){ return A.cwiseMax(B); }</span>
+<span class="line" id="L86"><a href="#L86">86</a>  );</span>
+<span class="line" id="L87"><a href="#L87">87</a></span>
+<span class="line" id="L88"><a href="#L88">88</a>  // grow bounds for added robustness</span>
+<span class="line" id="L89"><a href="#L89">89</a>  uv_min -= 0.1f * MakeVec(pyp.px, pyp.py);</span>
+<span class="line" id="L90"><a href="#L90">90</a>  uv_max += 0.1f * MakeVec(pyp.px, pyp.py);</span>
+<span class="line" id="L91"><a href="#L91">91</a></span>
+<span class="line" id="L92"><a href="#L92">92</a>  pivot = pyp.Qmin;  // offset to cell corners (e.g. to align with pyp)</span>
+<span class="line" id="L93"><a href="#L93">93</a></span>
+<span class="line" id="L94"><a href="#L94">94</a>  cx = pyp.px;</span>
+<span class="line" id="L95"><a href="#L95">95</a>  cy = pyp.py;</span>
+<span class="line" id="L96"><a href="#L96">96</a></span>
+<span class="line" id="L97"><a href="#L97">97</a>  // compute offset and number</span>
+<span class="line" id="L98"><a href="#L98">98</a>  int i_startx = int(std::floor((uv_min[0] - pivot[0]) / cx));</span>
+<span class="line" id="L99"><a href="#L99">99</a>  int i_endx   = int(std::floor((uv_max[0] - pivot[0]) / cx));</span>
+<span class="line" id="L100"><a href="#L100">100</a>  nx           = i_endx - i_startx + 1;</span>
+<span class="line" id="L101"><a href="#L101">101</a>  int i_starty = int(std::floor((uv_min[1] - pivot[1]) / cy));</span>
+<span class="line" id="L102"><a href="#L102">102</a>  int i_endy   = int(std::floor((uv_max[1] - pivot[1]) / cy));</span>
+<span class="line" id="L103"><a href="#L103">103</a>  ny           = i_endy - i_starty + 1;</span>
+<span class="line" id="L104"><a href="#L104">104</a></span>
+<span class="line" id="L105"><a href="#L105">105</a>  offset[0] = i_startx * cx + pivot[0];</span>
+<span class="line" id="L106"><a href="#L106">106</a>  offset[1] = i_starty * cy + pivot[1];</span>
+<span class="line" id="L107"><a href="#L107">107</a></span>
+<span class="line" id="L108"><a href="#L108">108</a>  Debug::logf(&quot;UV Grid: [%d x %d]\n&quot;, ny, nx);</span>
+<span class="line" id="L109"><a href="#L109">109</a>}</span>
+<span class="line" id="L110"><a href="#L110">110</a></span>
+<span class="line" id="L111"><a href="#L111">111</a>void Grid::overlap_triangles(const Mesh&amp; mesh, float eps) {</span>
+<span class="line" id="L112"><a href="#L112">112</a>  eps *= (cx + cy) * 0.5f;  // tolerance relative to cell size</span>
+<span class="line" id="L113"><a href="#L113">113</a></span>
+<span class="line" id="L114"><a href="#L114">114</a>  auto Fmsc  = mesh.Fms.cpu();</span>
+<span class="line" id="L115"><a href="#L115">115</a>  auto Uc    = mesh.U.cpu();</span>
+<span class="line" id="L116"><a href="#L116">116</a>  int n_tris = Fmsc.size();</span>
+<span class="line" id="L117"><a href="#L117">117</a></span>
+<span class="line" id="L118"><a href="#L118">118</a>  // NOTE for now tri2cells is temporary, and used to construct its inverse</span>
+<span class="line" id="L119"><a href="#L119">119</a>  std::vector&lt;std::vector&lt;std::pair&lt;int, int&gt;&gt;&gt;</span>
+<span class="line" id="L120"><a href="#L120">120</a>      tri2cells;  // tri -&gt; cells [(i0,j0),(i1,j1)]</span>
+<span class="line" id="L121"><a href="#L121">121</a>  tri2cells.resize(n_tris);</span>
+<span class="line" id="L122"><a href="#L122">122</a></span>
+<span class="line" id="L123"><a href="#L123">123</a>  threadutils::parallel_for(0, n_tris, [&amp;](int tri) {</span>
+<span class="line" id="L124"><a href="#L124">124</a>    auto ixs = Fmsc[tri];</span>
+<span class="line" id="L125"><a href="#L125">125</a>    Eigen::Matrix&lt;scalar, 3, 2, Eigen::RowMajor&gt; coords;</span>
+<span class="line" id="L126"><a href="#L126">126</a>    coords &lt;&lt; Uc[ixs.v0].map().transpose(), Uc[ixs.v1].map().transpose(),</span>
+<span class="line" id="L127"><a href="#L127">127</a>        Uc[ixs.v2].map().transpose();</span>
+<span class="line" id="L128"><a href="#L128">128</a></span>
+<span class="line" id="L129"><a href="#L129">129</a>    overlap_triangle(tri2cells[tri], coords, eps);</span>
+<span class="line" id="L130"><a href="#L130">130</a>  });</span>
+<span class="line" id="L131"><a href="#L131">131</a></span>
+<span class="line" id="L132"><a href="#L132">132</a>  // mark cells as filled</span>
+<span class="line" id="L133"><a href="#L133">133</a>  ij2k = MatrixXXi::Constant(ny, nx, -1);</span>
+<span class="line" id="L134"><a href="#L134">134</a>  k2ij.clear();</span>
+<span class="line" id="L135"><a href="#L135">135</a>  k2ij.reserve(nx * ny);  // conservative / naive upper bound</span>
+<span class="line" id="L136"><a href="#L136">136</a>  int k = 0;</span>
+<span class="line" id="L137"><a href="#L137">137</a>  for (const auto&amp; cells : tri2cells) {  // cell list of triangle</span>
+<span class="line" id="L138"><a href="#L138">138</a>    for (const auto&amp; cell : cells) {     // cell in list</span>
+<span class="line" id="L139"><a href="#L139">139</a>      if (ij2k(cell.first, cell.second) &lt; 0) {</span>
+<span class="line" id="L140"><a href="#L140">140</a>        ij2k(cell.first, cell.second) = k++;</span>
+<span class="line" id="L141"><a href="#L141">141</a>        k2ij.push_back(cell);</span>
+<span class="line" id="L142"><a href="#L142">142</a>      }</span>
+<span class="line" id="L143"><a href="#L143">143</a>    }</span>
+<span class="line" id="L144"><a href="#L144">144</a>  }</span>
+<span class="line" id="L145"><a href="#L145">145</a>  n_filled = k;</span>
+<span class="line" id="L146"><a href="#L146">146</a></span>
+<span class="line" id="L147"><a href="#L147">147</a>  // finally invert to cell2tris</span>
+<span class="line" id="L148"><a href="#L148">148</a>  cellk2tris.clear();</span>
+<span class="line" id="L149"><a href="#L149">149</a>  cellk2tris.resize(n_filled);</span>
+<span class="line" id="L150"><a href="#L150">150</a>  for (int tri = 0; tri &lt; n_tris; ++tri) {</span>
+<span class="line" id="L151"><a href="#L151">151</a>    for (const auto&amp; cell : tri2cells[tri]) {</span>
+<span class="line" id="L152"><a href="#L152">152</a>      int k = ij2k(cell.first, cell.second);</span>
+<span class="line" id="L153"><a href="#L153">153</a>      // Debug::log(cell.first, cell.second,&quot;--&gt;&quot;,k,&quot;/&quot;,n_filled);</span>
+<span class="line" id="L154"><a href="#L154">154</a>      cellk2tris[k].push_back(tri);</span>
+<span class="line" id="L155"><a href="#L155">155</a>    }</span>
+<span class="line" id="L156"><a href="#L156">156</a>  }</span>
+<span class="line" id="L157"><a href="#L157">157</a>}</span>
+<span class="line" id="L158"><a href="#L158">158</a></span>
+<span class="line" id="L159"><a href="#L159">159</a>void Grid::overlap_triangle(</span>
+<span class="line" id="L160"><a href="#L160">160</a>    std::vector&lt;std::pair&lt;int, int&gt;&gt;&amp; tri2cell,</span>
+<span class="line" id="L161"><a href="#L161">161</a>    const Eigen::Matrix&lt;scalar, 3, 2, Eigen::RowMajor&gt;&amp; coords, float eps) {</span>
+<span class="line" id="L162"><a href="#L162">162</a>  tri2cell.clear();</span>
+<span class="line" id="L163"><a href="#L163">163</a>  tri2cell.reserve(</span>
+<span class="line" id="L164"><a href="#L164">164</a>      9);  // arbitrary allocation: assumption triangle size ~ cell size</span>
+<span class="line" id="L165"><a href="#L165">165</a>  // alternative: #(ijmax-ijmin)/2 for axis aligned equilateral tri</span>
+<span class="line" id="L166"><a href="#L166">166</a></span>
+<span class="line" id="L167"><a href="#L167">167</a>  // potentially overlapping cell indices from triangle bounds</span>
+<span class="line" id="L168"><a href="#L168">168</a>  auto tmin = coords.colwise().minCoeff();</span>
+<span class="line" id="L169"><a href="#L169">169</a>  auto tmax = coords.colwise().maxCoeff();</span>
+<span class="line" id="L170"><a href="#L170">170</a>  // Vector2s tmin = coords.colwise().minCoeff();</span>
+<span class="line" id="L171"><a href="#L171">171</a>  // Vector2s tmax = coords.colwise().maxCoeff();</span>
+<span class="line" id="L172"><a href="#L172">172</a></span>
+<span class="line" id="L173"><a href="#L173">173</a>  auto ijmin = getIndex(tmin);</span>
+<span class="line" id="L174"><a href="#L174">174</a>  auto ijmax = getIndex(tmax);</span>
+<span class="line" id="L175"><a href="#L175">175</a></span>
+<span class="line" id="L176"><a href="#L176">176</a>  for (int i = ijmin.first; i &lt;= ijmax.first; ++i) {</span>
+<span class="line" id="L177"><a href="#L177">177</a>    if (i &lt; 0 || i &gt;= ny) {</span>
+<span class="line" id="L178"><a href="#L178">178</a>      assert(false &amp;&amp; &quot;triangle outside of grid!&quot;);</span>
+<span class="line" id="L179"><a href="#L179">179</a>      continue;</span>
+<span class="line" id="L180"><a href="#L180">180</a>    }</span>
+<span class="line" id="L181"><a href="#L181">181</a>    for (int j = ijmin.second; j &lt;= ijmax.second; ++j) {</span>
+<span class="line" id="L182"><a href="#L182">182</a>      if (j &lt; 0 || j &gt;= nx) {</span>
+<span class="line" id="L183"><a href="#L183">183</a>        assert(false &amp;&amp; &quot;triangle outside of grid!&quot;);</span>
+<span class="line" id="L184"><a href="#L184">184</a>        continue;</span>
+<span class="line" id="L185"><a href="#L185">185</a>      }</span>
+<span class="line" id="L186"><a href="#L186">186</a></span>
+<span class="line" id="L187"><a href="#L187">187</a>      auto ll = lowerLeft(i, j);</span>
+<span class="line" id="L188"><a href="#L188">188</a>      Matrix2s cell_box;  // [[minx,maxx],</span>
+<span class="line" id="L189"><a href="#L189">189</a>                          //  [miny,maxy]]</span>
+<span class="line" id="L190"><a href="#L190">190</a>      cell_box.row(0) &lt;&lt; ll[0] - eps, ll[0] + cx + eps;</span>
+<span class="line" id="L191"><a href="#L191">191</a>      cell_box.row(1) &lt;&lt; ll[1] - eps, ll[1] + cy + eps;</span>
+<span class="line" id="L192"><a href="#L192">192</a></span>
+<span class="line" id="L193"><a href="#L193">193</a>      if (intersect_box_tri(cell_box, coords, false))</span>
+<span class="line" id="L194"><a href="#L194">194</a>        tri2cell.push_back(std::make_pair(i, j));</span>
+<span class="line" id="L195"><a href="#L195">195</a>    }</span>
+<span class="line" id="L196"><a href="#L196">196</a>  }</span>
+<span class="line" id="L197"><a href="#L197">197</a>}</span>
+<span class="line" id="L198"><a href="#L198">198</a></span>
+<span class="line" id="L199"><a href="#L199">199</a>void Grid::print() {</span>
+<span class="line" id="L200"><a href="#L200">200</a>  Debug::logf(&quot;Grid filled %zu/%d\n&quot;, cellk2tris.size(), ny * nx);</span>
+<span class="line" id="L201"><a href="#L201">201</a>  Debug::log(&quot;----------------------&quot;);</span>
+<span class="line" id="L202"><a href="#L202">202</a>  for (int i = ny - 1; i &gt;= 0; i--) {</span>
+<span class="line" id="L203"><a href="#L203">203</a>    for (int j = 0; j &lt; nx; j++) {</span>
+<span class="line" id="L204"><a href="#L204">204</a>      // std::cout &lt;&lt; (filled(i, j) ? &quot;F&quot; : &quot;.&quot;) &lt;&lt; &quot; &quot;;</span>
+<span class="line" id="L205"><a href="#L205">205</a>      if (ij2k(i, j) &gt;= 0)</span>
+<span class="line" id="L206"><a href="#L206">206</a>        printf(&quot;%02zu &quot;, cellk2tris[ij2k(i, j)].size());</span>
+<span class="line" id="L207"><a href="#L207">207</a>      else</span>
+<span class="line" id="L208"><a href="#L208">208</a>        printf(&quot;__ &quot;);</span>
+<span class="line" id="L209"><a href="#L209">209</a>      // printf(&quot;%02d &quot;, ij2k(i, j));</span>
+<span class="line" id="L210"><a href="#L210">210</a>    }</span>
+<span class="line" id="L211"><a href="#L211">211</a>    std::cout &lt;&lt; &quot;\n&quot;;</span>
+<span class="line" id="L212"><a href="#L212">212</a>  }</span>
+<span class="line" id="L213"><a href="#L213">213</a>  Debug::log(&quot;----------------------&quot;);</span>
+<span class="line" id="L214"><a href="#L214">214</a>}</span>
+</pre></main></html>

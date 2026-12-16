@@ -1,0 +1,264 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>mesh/SweptFaceContact.h</h1><p>천 면과 발 면의 접촉 후보를 찾고 위치를 보정한다. BVH → 분리 평면 검사 → 밀어내기 → 이동 제한 순서다. 아래 상세 해설을 참조한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #pragma once</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #include &lt;Simulation/SimulationModel.h&gt;</span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &lt;algorithm&gt;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;array&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;numeric&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> #include &lt;functional&gt;</span>
+<span class="line" id="L7"><a href="#L7">   7</a> #include &quot;FaceContactGpu.h&quot;</span>
+<span class="line" id="L8"><a href="#L8">   8</a> </span>
+<span class="line" id="L9"><a href="#L9">   9</a> // Static foot against moving cloth. A separating plane shared by the old</span>
+<span class="line" id="L10"><a href="#L10">  10</a> // and proposed triangle certifies separation throughout linear interpolation.</span>
+<span class="line" id="L11"><a href="#L11">  11</a> class SweptFaceContact {</span>
+<span class="line" id="L12"><a href="#L12">  12</a>   using V = Vector3r;</span>
+<span class="line" id="L13"><a href="#L13">  13</a>   using Tri = std::array&lt;V,3&gt;;</span>
+<span class="line" id="L14"><a href="#L14">  14</a>   using Box = Eigen::AlignedBox&lt;Real,3&gt;;</span>
+<span class="line" id="L15"><a href="#L15">  15</a>   static constexpr Real skin = Real(0.00020);</span>
+<span class="line" id="L16"><a href="#L16">  16</a>   struct Obstacle { Tri p; V n; Box box; };</span>
+<span class="line" id="L17"><a href="#L17">  17</a>   struct Node { Box box; int begin, end, left=-1, right=-1; };</span>
+<span class="line" id="L18"><a href="#L18">  18</a>   struct Face { Eigen::Vector3i id; Box region; std::vector&lt;int&gt; nearby; };</span>
+<span class="line" id="L19"><a href="#L19">  19</a>   struct Plane { V n; Real level; };</span>
+<span class="line" id="L20"><a href="#L20">  20</a>   std::vector&lt;Obstacle&gt; obstacle;</span>
+<span class="line" id="L21"><a href="#L21">  21</a>   std::vector&lt;int&gt; order;</span>
+<span class="line" id="L22"><a href="#L22">  22</a>   std::vector&lt;Node&gt; tree;</span>
+<span class="line" id="L23"><a href="#L23">  23</a>   std::vector&lt;Face&gt; cloth;</span>
+<span class="line" id="L24"><a href="#L24">  24</a>   std::vector&lt;V&gt; old;</span>
+<span class="line" id="L25"><a href="#L25">  25</a>   std::vector&lt;Real&gt; fraction;</span>
+<span class="line" id="L26"><a href="#L26">  26</a>   // slideClip: plane normal that produced fraction[i]</span>
+<span class="line" id="L27"><a href="#L27">  27</a>   std::vector&lt;V&gt; limitNormal;</span>
+<span class="line" id="L28"><a href="#L28">  28</a>   // parallelKernels: one slot per face corner, gathered per vertex</span>
+<span class="line" id="L29"><a href="#L29">  29</a>   std::vector&lt;V&gt; cornerPush, cornerNormal;</span>
+<span class="line" id="L30"><a href="#L30">  30</a>   std::vector&lt;Real&gt; cornerFraction;</span>
+<span class="line" id="L31"><a href="#L31">  31</a>   std::vector&lt;int&gt; vertexStart, vertexCorner;</span>
+<span class="line" id="L32"><a href="#L32">  32</a> </span>
+<span class="line" id="L33"><a href="#L33">  33</a>   FaceContactGpuInput gpuInput;</span>
+<span class="line" id="L34"><a href="#L34">  34</a>   std::vector&lt;FaceContactGpuInput::F4&gt; gpuOutput;</span>
+<span class="line" id="L35"><a href="#L35">  35</a>   void kernelFacesGpu(const PBD::ParticleData&amp; pd,bool clip) {</span>
+<span class="line" id="L36"><a href="#L36">  36</a>     auto pack=[](const V&amp; v,float w=0.f){return FaceContactGpuInput::F4{float(v.x()),float(v.y()),float(v.z()),w};};</span>
+<span class="line" id="L37"><a href="#L37">  37</a>     if(gpuInput.faces.empty()){</span>
+<span class="line" id="L38"><a href="#L38">  38</a>       for(const auto&amp; f:cloth)gpuInput.faces.push_back({f.id[0],f.id[1],f.id[2],0});</span>
+<span class="line" id="L39"><a href="#L39">  39</a>       for(const auto&amp; o:obstacle){gpuInput.obstacle0.push_back(pack(o.p[0]));gpuInput.obstacle1.push_back(pack(o.p[1]));gpuInput.obstacle2.push_back(pack(o.p[2]));gpuInput.normal.push_back(pack(o.n));}</span>
+<span class="line" id="L40"><a href="#L40">  40</a>     }</span>
+<span class="line" id="L41"><a href="#L41">  41</a>     gpuInput.oldPosition.resize(pd.size());gpuInput.position.resize(pd.size());</span>
+<span class="line" id="L42"><a href="#L42">  42</a>     for(unsigned i=0;i&lt;pd.size();++i){gpuInput.oldPosition[i]=pack(old[i]);gpuInput.position[i]=pack(pd.getPosition(i),float(pd.getInvMass(i)));}</span>
+<span class="line" id="L43"><a href="#L43">  43</a>     gpuInput.starts.clear();gpuInput.pairs.clear();gpuInput.starts.push_back(0);gpuInput.clip=clip;</span>
+<span class="line" id="L44"><a href="#L44">  44</a>     for(auto&amp; f:cloth){</span>
+<span class="line" id="L45"><a href="#L45">  45</a>       Box bounds;for(int k=0;k&lt;3;++k){bounds.extend(old[f.id[k]]);bounds.extend(pd.getPosition(f.id[k]));}</span>
+<span class="line" id="L46"><a href="#L46">  46</a>       bounds.min().array()-=skin;bounds.max().array()+=skin;</span>
+<span class="line" id="L47"><a href="#L47">  47</a>       if(f.region.isEmpty()||!f.region.contains(bounds)){f.region=bounds;f.region.min().array()-=Real(.004);f.region.max().array()+=Real(.004);f.nearby.clear();query(0,f);std::sort(f.nearby.begin(),f.nearby.end());}</span>
+<span class="line" id="L48"><a href="#L48">  48</a>       gpuInput.pairs.insert(gpuInput.pairs.end(),f.nearby.begin(),f.nearby.end());gpuInput.starts.push_back(int(gpuInput.pairs.size()));</span>
+<span class="line" id="L49"><a href="#L49">  49</a>     }</span>
+<span class="line" id="L50"><a href="#L50">  50</a>     gpuKernel(gpuInput,gpuOutput);++gpuDispatches;</span>
+<span class="line" id="L51"><a href="#L51">  51</a>     if(verifyGpu){</span>
+<span class="line" id="L52"><a href="#L52">  52</a>       kernelFacesCpu(pd,clip);</span>
+<span class="line" id="L53"><a href="#L53">  53</a>       for(size_t i=0;i&lt;gpuOutput.size();++i){const auto&amp; g=gpuOutput[i];const V v(g[0],g[1],g[2]);</span>
+<span class="line" id="L54"><a href="#L54">  54</a>         if(!v.allFinite()||!std::isfinite(g[3]))++gpuNonfinite;</span>
+<span class="line" id="L55"><a href="#L55">  55</a>         if(clip){maxGpuFractionError=std::max(maxGpuFractionError,double(std::abs(cornerFraction[i]-g[3])));gpuClipDecisionMismatch+=(cornerFraction[i]&lt;1)!=(g[3]&lt;1);}</span>
+<span class="line" id="L56"><a href="#L56">  56</a>         else maxGpuPushError=std::max(maxGpuPushError,double((cornerPush[i]-v).norm()));</span>
+<span class="line" id="L57"><a href="#L57">  57</a>       }</span>
+<span class="line" id="L58"><a href="#L58">  58</a>     }</span>
+<span class="line" id="L59"><a href="#L59">  59</a>     for(size_t i=0;i&lt;gpuOutput.size();++i){const auto&amp; g=gpuOutput[i];if(clip){cornerNormal[i]=V(g[0],g[1],g[2]);cornerFraction[i]=g[3];}else cornerPush[i]=V(g[0],g[1],g[2]);}</span>
+<span class="line" id="L60"><a href="#L60">  60</a>   }</span>
+<span class="line" id="L61"><a href="#L61">  61</a>   void kernelFaces(const PBD::ParticleData&amp; pd,bool clip){if(gpuKernel)kernelFacesGpu(pd,clip);else kernelFacesCpu(pd,clip);}</span>
+<span class="line" id="L62"><a href="#L62">  62</a>   int build(int begin,int end) {</span>
+<span class="line" id="L63"><a href="#L63">  63</a>     int index=int(tree.size()); Node node; node.begin=begin; node.end=end;</span>
+<span class="line" id="L64"><a href="#L64">  64</a>     for(int k=begin;k&lt;end;++k) node.box.extend(obstacle[order[k]].box);</span>
+<span class="line" id="L65"><a href="#L65">  65</a>     tree.push_back(node);</span>
+<span class="line" id="L66"><a href="#L66">  66</a>     if(end-begin&gt;8) {</span>
+<span class="line" id="L67"><a href="#L67">  67</a>       int axis; node.box.sizes().maxCoeff(&amp;axis); int mid=(begin+end)/2;</span>
+<span class="line" id="L68"><a href="#L68">  68</a>       std::nth_element(order.begin()+begin,order.begin()+mid,order.begin()+end,[&amp;](int a,int b){</span>
+<span class="line" id="L69"><a href="#L69">  69</a>         return obstacle[a].box.center()[axis]&lt;obstacle[b].box.center()[axis]; });</span>
+<span class="line" id="L70"><a href="#L70">  70</a>       int left=build(begin,mid),right=build(mid,end);</span>
+<span class="line" id="L71"><a href="#L71">  71</a>       tree[index].left=left;tree[index].right=right;</span>
+<span class="line" id="L72"><a href="#L72">  72</a>     }</span>
+<span class="line" id="L73"><a href="#L73">  73</a>     return index;</span>
+<span class="line" id="L74"><a href="#L74">  74</a>   }</span>
+<span class="line" id="L75"><a href="#L75">  75</a>   void query(int i,Face&amp; f) const {</span>
+<span class="line" id="L76"><a href="#L76">  76</a>     const Node&amp; n=tree[i]; if(!n.box.intersects(f.region)) return;</span>
+<span class="line" id="L77"><a href="#L77">  77</a>     if(n.left&gt;=0) {query(n.left,f);query(n.right,f);return;}</span>
+<span class="line" id="L78"><a href="#L78">  78</a>     for(int k=n.begin;k&lt;n.end;++k) if(obstacle[order[k]].box.intersects(f.region)) f.nearby.push_back(order[k]);</span>
+<span class="line" id="L79"><a href="#L79">  79</a>   }</span>
+<span class="line" id="L80"><a href="#L80">  80</a>   static Real low(const Tri&amp; p,const V&amp; n) {return std::min({n.dot(p[0]),n.dot(p[1]),n.dot(p[2])});}</span>
+<span class="line" id="L81"><a href="#L81">  81</a>   static Real high(const Tri&amp; p,const V&amp; n) {return std::max({n.dot(p[0]),n.dot(p[1]),n.dot(p[2])});}</span>
+<span class="line" id="L82"><a href="#L82">  82</a> </span>
+<span class="line" id="L83"><a href="#L83">  83</a>   // SAT axes include both face normals and all nine edge pair normals.</span>
+<span class="line" id="L84"><a href="#L84">  84</a>   // A shared plane is sufficient even when the cloth face rotates.</span>
+<span class="line" id="L85"><a href="#L85">  85</a>   static bool needsContact(const Tri&amp; a,const Tri&amp; b,const Obstacle&amp; o,Plane&amp; plane) {</span>
+<span class="line" id="L86"><a href="#L86">  86</a>     Real best=-std::numeric_limits&lt;Real&gt;::max();</span>
+<span class="line" id="L87"><a href="#L87">  87</a>     auto test=[&amp;](const V&amp; direction) {</span>
+<span class="line" id="L88"><a href="#L88">  88</a>       Real length=direction.norm(); if(length&lt;Real(1e-12))return false;</span>
+<span class="line" id="L89"><a href="#L89">  89</a>       V n=direction/length;</span>
+<span class="line" id="L90"><a href="#L90">  90</a>       for(int side=0;side&lt;2;++side,n=-n) {</span>
+<span class="line" id="L91"><a href="#L91">  91</a>         Real level=high(o.p,n), gap=low(a,n)-level;</span>
+<span class="line" id="L92"><a href="#L92">  92</a>         if(gap&gt;=skin*.99f &amp;&amp; low(b,n)-level&gt;=skin*.99f) return true;</span>
+<span class="line" id="L93"><a href="#L93">  93</a>         if(gap&gt;best){best=gap;plane={n,level};}</span>
+<span class="line" id="L94"><a href="#L94">  94</a>       }</span>
+<span class="line" id="L95"><a href="#L95">  95</a>       return false;</span>
+<span class="line" id="L96"><a href="#L96">  96</a>     };</span>
+<span class="line" id="L97"><a href="#L97">  97</a>     if(test(o.n))return false;</span>
+<span class="line" id="L98"><a href="#L98">  98</a>     V ea[3],eb[3]; for(int k=0;k&lt;3;++k){ea[k]=a[(k+1)%3]-a[k];eb[k]=o.p[(k+1)%3]-o.p[k];}</span>
+<span class="line" id="L99"><a href="#L99">  99</a>     if(test(ea[0].cross(ea[1])))return false;</span>
+<span class="line" id="L100"><a href="#L100"> 100</a>     for(const auto&amp; e:ea)for(const auto&amp; g:eb)if(test(e.cross(g)))return false;</span>
+<span class="line" id="L101"><a href="#L101"> 101</a>     if(best&lt;0) plane={o.n,high(o.p,o.n)}; // recover an initially intersecting face outwards</span>
+<span class="line" id="L102"><a href="#L102"> 102</a>     return true;</span>
+<span class="line" id="L103"><a href="#L103"> 103</a>   }</span>
+<span class="line" id="L104"><a href="#L104"> 104</a>   void pass(PBD::ParticleData&amp; pd,bool clip) {</span>
+<span class="line" id="L105"><a href="#L105"> 105</a>     for(auto&amp; f:cloth) {</span>
+<span class="line" id="L106"><a href="#L106"> 106</a>       Tri a,b;Box bounds;</span>
+<span class="line" id="L107"><a href="#L107"> 107</a>       for(int k=0;k&lt;3;++k){a[k]=old[f.id[k]];b[k]=pd.getPosition(f.id[k]);bounds.extend(a[k]);bounds.extend(b[k]);}</span>
+<span class="line" id="L108"><a href="#L108"> 108</a>       bounds.min().array()-=skin;bounds.max().array()+=skin;</span>
+<span class="line" id="L109"><a href="#L109"> 109</a>       if(f.region.isEmpty() || !f.region.contains(bounds)){</span>
+<span class="line" id="L110"><a href="#L110"> 110</a>         f.region=bounds; f.region.min().array()-=Real(.004);f.region.max().array()+=Real(.004);</span>
+<span class="line" id="L111"><a href="#L111"> 111</a>         f.nearby.clear();query(0,f);</span>
+<span class="line" id="L112"><a href="#L112"> 112</a>       }</span>
+<span class="line" id="L113"><a href="#L113"> 113</a>       for(int j:f.nearby){</span>
+<span class="line" id="L114"><a href="#L114"> 114</a>         const auto&amp; o=obstacle[j];if(!o.box.intersects(bounds))continue;</span>
+<span class="line" id="L115"><a href="#L115"> 115</a>         Plane plane;if(!needsContact(a,b,o,plane))continue;</span>
+<span class="line" id="L116"><a href="#L116"> 116</a>         for(int k=0;k&lt;3;++k){</span>
+<span class="line" id="L117"><a href="#L117"> 117</a>           int id=f.id[k]; if(pd.getInvMass(id)==0)continue;</span>
+<span class="line" id="L118"><a href="#L118"> 118</a>           Real end=plane.n.dot(b[k])-plane.level;</span>
+<span class="line" id="L119"><a href="#L119"> 119</a>           if(end&gt;=skin)continue;</span>
+<span class="line" id="L120"><a href="#L120"> 120</a>           if(clip){</span>
+<span class="line" id="L121"><a href="#L121"> 121</a>             Real start=plane.n.dot(a[k])-plane.level;</span>
+<span class="line" id="L122"><a href="#L122"> 122</a>             if(start&gt;0 &amp;&amp; end&lt;start) {</span>
+<span class="line" id="L123"><a href="#L123"> 123</a>               Real candidate=std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1));</span>
+<span class="line" id="L124"><a href="#L124"> 124</a>               if(candidate&lt;fraction[id]){fraction[id]=candidate;limitNormal[id]=plane.n;}</span>
+<span class="line" id="L125"><a href="#L125"> 125</a>             }</span>
+<span class="line" id="L126"><a href="#L126"> 126</a>           }else{</span>
+<span class="line" id="L127"><a href="#L127"> 127</a>             b[k]+=(skin-end)*plane.n; pd.getPosition(id)=b[k];</span>
+<span class="line" id="L128"><a href="#L128"> 128</a>             bounds.extend(b[k]);</span>
+<span class="line" id="L129"><a href="#L129"> 129</a>           }</span>
+<span class="line" id="L130"><a href="#L130"> 130</a>         }</span>
+<span class="line" id="L131"><a href="#L131"> 131</a>       }</span>
+<span class="line" id="L132"><a href="#L132"> 132</a>     }</span>
+<span class="line" id="L133"><a href="#L133"> 133</a>   }</span>
+<span class="line" id="L134"><a href="#L134"> 134</a>   // ---- 16-2: the same contact rule in two data-parallel kernels -------------</span>
+<span class="line" id="L135"><a href="#L135"> 135</a>   // Face kernel: one cloth face per loop pass. Reads old and current positions,</span>
+<span class="line" id="L136"><a href="#L136"> 136</a>   // writes only its own three corner slots. Vertex kernel: one vertex per loop</span>
+<span class="line" id="L137"><a href="#L137"> 137</a>   // pass, reads the corner slots of its faces. No pass reads what another pass</span>
+<span class="line" id="L138"><a href="#L138"> 138</a>   // writes, so the result is the same for any thread count or execution order.</span>
+<span class="line" id="L139"><a href="#L139"> 139</a>   // experiments/2026-12-04/claude/gpu/face_kernel.comp is the face kernel as a</span>
+<span class="line" id="L140"><a href="#L140"> 140</a>   // compute shader.</span>
+<span class="line" id="L141"><a href="#L141"> 141</a>   void kernelFacesCpu(const PBD::ParticleData&amp; pd,bool clip) {</span>
+<span class="line" id="L142"><a href="#L142"> 142</a>     const int n=int(cloth.size());</span>
+<span class="line" id="L143"><a href="#L143"> 143</a>     #pragma omp parallel for schedule(static)</span>
+<span class="line" id="L144"><a href="#L144"> 144</a>     for(int fi=0;fi&lt;n;++fi) {</span>
+<span class="line" id="L145"><a href="#L145"> 145</a>       Face&amp; f=cloth[fi];</span>
+<span class="line" id="L146"><a href="#L146"> 146</a>       Tri a,b,b0;Box bounds;</span>
+<span class="line" id="L147"><a href="#L147"> 147</a>       for(int k=0;k&lt;3;++k){a[k]=old[f.id[k]];b[k]=pd.getPosition(f.id[k]);bounds.extend(a[k]);bounds.extend(b[k]);</span>
+<span class="line" id="L148"><a href="#L148"> 148</a>         cornerPush[3*fi+k]=V::Zero();cornerFraction[3*fi+k]=1;}</span>
+<span class="line" id="L149"><a href="#L149"> 149</a>       b0=b;</span>
+<span class="line" id="L150"><a href="#L150"> 150</a>       bounds.min().array()-=skin;bounds.max().array()+=skin;</span>
+<span class="line" id="L151"><a href="#L151"> 151</a>       if(f.region.isEmpty() || !f.region.contains(bounds)){</span>
+<span class="line" id="L152"><a href="#L152"> 152</a>         f.region=bounds; f.region.min().array()-=Real(.004);f.region.max().array()+=Real(.004);</span>
+<span class="line" id="L153"><a href="#L153"> 153</a>         f.nearby.clear();query(0,f);std::sort(f.nearby.begin(),f.nearby.end());</span>
+<span class="line" id="L154"><a href="#L154"> 154</a>       }</span>
+<span class="line" id="L155"><a href="#L155"> 155</a>       for(int j:f.nearby){</span>
+<span class="line" id="L156"><a href="#L156"> 156</a>         const auto&amp; o=obstacle[j];if(!o.box.intersects(bounds))continue;</span>
+<span class="line" id="L157"><a href="#L157"> 157</a>         Plane plane;if(!needsContact(a,b,o,plane))continue;</span>
+<span class="line" id="L158"><a href="#L158"> 158</a>         for(int k=0;k&lt;3;++k){</span>
+<span class="line" id="L159"><a href="#L159"> 159</a>           int id=f.id[k]; if(pd.getInvMass(id)==0)continue;</span>
+<span class="line" id="L160"><a href="#L160"> 160</a>           Real end=plane.n.dot(b[k])-plane.level;</span>
+<span class="line" id="L161"><a href="#L161"> 161</a>           if(end&gt;=skin)continue;</span>
+<span class="line" id="L162"><a href="#L162"> 162</a>           if(clip){</span>
+<span class="line" id="L163"><a href="#L163"> 163</a>             Real start=plane.n.dot(a[k])-plane.level;</span>
+<span class="line" id="L164"><a href="#L164"> 164</a>             if(start&gt;0 &amp;&amp; end&lt;start){</span>
+<span class="line" id="L165"><a href="#L165"> 165</a>               Real candidate=std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1));</span>
+<span class="line" id="L166"><a href="#L166"> 166</a>               if(candidate&lt;cornerFraction[3*fi+k]){cornerFraction[3*fi+k]=candidate;cornerNormal[3*fi+k]=plane.n;}</span>
+<span class="line" id="L167"><a href="#L167"> 167</a>             }</span>
+<span class="line" id="L168"><a href="#L168"> 168</a>           }else{ b[k]+=(skin-end)*plane.n; bounds.extend(b[k]); }</span>
+<span class="line" id="L169"><a href="#L169"> 169</a>         }</span>
+<span class="line" id="L170"><a href="#L170"> 170</a>       }</span>
+<span class="line" id="L171"><a href="#L171"> 171</a>       if(!clip)for(int k=0;k&lt;3;++k)cornerPush[3*fi+k]=b[k]-b0[k];</span>
+<span class="line" id="L172"><a href="#L172"> 172</a>     }</span>
+<span class="line" id="L173"><a href="#L173"> 173</a>   }</span>
+<span class="line" id="L174"><a href="#L174"> 174</a>   void kernelVertices(PBD::ParticleData&amp; pd,bool clip) {</span>
+<span class="line" id="L175"><a href="#L175"> 175</a>     const int n=int(pd.size());</span>
+<span class="line" id="L176"><a href="#L176"> 176</a>     #pragma omp parallel for schedule(static)</span>
+<span class="line" id="L177"><a href="#L177"> 177</a>     for(int i=0;i&lt;n;++i){</span>
+<span class="line" id="L178"><a href="#L178"> 178</a>       if(clip){</span>
+<span class="line" id="L179"><a href="#L179"> 179</a>         Real best=1;V normal=V::Zero();</span>
+<span class="line" id="L180"><a href="#L180"> 180</a>         for(int c=vertexStart[i];c&lt;vertexStart[i+1];++c){int s=vertexCorner[c];if(cornerFraction[s]&lt;best){best=cornerFraction[s];normal=cornerNormal[s];}}</span>
+<span class="line" id="L181"><a href="#L181"> 181</a>         fraction[i]=best;limitNormal[i]=normal;</span>
+<span class="line" id="L182"><a href="#L182"> 182</a>       }else{</span>
+<span class="line" id="L183"><a href="#L183"> 183</a>         // the largest push among the faces sharing this vertex</span>
+<span class="line" id="L184"><a href="#L184"> 184</a>         V largest=V::Zero();</span>
+<span class="line" id="L185"><a href="#L185"> 185</a>         for(int c=vertexStart[i];c&lt;vertexStart[i+1];++c){const V&amp; d=cornerPush[vertexCorner[c]];if(d.squaredNorm()&gt;largest.squaredNorm())largest=d;}</span>
+<span class="line" id="L186"><a href="#L186"> 186</a>         if(largest.squaredNorm()&gt;0)pd.getPosition(i)+=largest;</span>
+<span class="line" id="L187"><a href="#L187"> 187</a>       }</span>
+<span class="line" id="L188"><a href="#L188"> 188</a>     }</span>
+<span class="line" id="L189"><a href="#L189"> 189</a>   }</span>
+<span class="line" id="L190"><a href="#L190"> 190</a>   void push(PBD::ParticleData&amp; pd) {</span>
+<span class="line" id="L191"><a href="#L191"> 191</a>     if(parallelKernels){kernelFaces(pd,false);kernelVertices(pd,false);}</span>
+<span class="line" id="L192"><a href="#L192"> 192</a>     else pass(pd,false);</span>
+<span class="line" id="L193"><a href="#L193"> 193</a>   }</span>
+<span class="line" id="L194"><a href="#L194"> 194</a>   // Independent endpoint diagnostic: a segment pierces the open triangle.</span>
+<span class="line" id="L195"><a href="#L195"> 195</a>   static bool pierces(const V&amp; a,const V&amp; b,const Tri&amp; t,Real&amp; hitX) {</span>
+<span class="line" id="L196"><a href="#L196"> 196</a>     Eigen::Vector3d e=(t[1]-t[0]).cast&lt;double&gt;(),f=(t[2]-t[0]).cast&lt;double&gt;();</span>
+<span class="line" id="L197"><a href="#L197"> 197</a>     Eigen::Vector3d d=(b-a).cast&lt;double&gt;(),q=(a-t[0]).cast&lt;double&gt;();</span>
+<span class="line" id="L198"><a href="#L198"> 198</a>     Eigen::Vector3d h=d.cross(f); double det=e.dot(h);</span>
+<span class="line" id="L199"><a href="#L199"> 199</a>     if(std::abs(det)&lt;1e-16)return false;</span>
+<span class="line" id="L200"><a href="#L200"> 200</a>     double u=q.dot(h)/det,v=d.dot(q.cross(e))/det,s=f.dot(q.cross(e))/det;</span>
+<span class="line" id="L201"><a href="#L201"> 201</a>     if(u&lt;=1e-8||v&lt;=1e-8||u+v&gt;=1-1e-8||s&lt;=1e-8||s&gt;=1-1e-8)return false;</span>
+<span class="line" id="L202"><a href="#L202"> 202</a>     hitX=a.x()+Real(s)*d.x();return true;</span>
+<span class="line" id="L203"><a href="#L203"> 203</a>   }</span>
+<span class="line" id="L204"><a href="#L204"> 204</a>  public:</span>
+<span class="line" id="L205"><a href="#L205"> 205</a>   // Set before initialize(). Both false: the original 16 behaviour.</span>
+<span class="line" id="L206"><a href="#L206"> 206</a>   std::function&lt;void(const FaceContactGpuInput&amp;,std::vector&lt;FaceContactGpuInput::F4&gt;&amp;)&gt; gpuKernel;</span>
+<span class="line" id="L207"><a href="#L207"> 207</a>   bool verifyGpu=false;</span>
+<span class="line" id="L208"><a href="#L208"> 208</a>   double maxGpuPushError=0,maxGpuFractionError=0;</span>
+<span class="line" id="L209"><a href="#L209"> 209</a>   size_t gpuDispatches=0,gpuNonfinite=0,gpuClipDecisionMismatch=0;</span>
+<span class="line" id="L210"><a href="#L210"> 210</a>   bool parallelKernels=false;   // 16-2, 16-1-7, 16-1-8</span>
+<span class="line" id="L211"><a href="#L211"> 211</a>   bool slideClip=false;         // 16-1-6, 16-3: a limited vertex keeps the part of its move along the plane</span>
+<span class="line" id="L212"><a href="#L212"> 212</a>   void report(PBD::ParticleData&amp; pd,int frame) {</span>
+<span class="line" id="L213"><a href="#L213"> 213</a>     if(tree.empty())return;</span>
+<span class="line" id="L214"><a href="#L214"> 214</a>     int crossed=0,toe=0;Real footTip=tree[0].box.min().x(),sockTip=std::numeric_limits&lt;Real&gt;::max();</span>
+<span class="line" id="L215"><a href="#L215"> 215</a>     for(auto&amp; f:cloth){</span>
+<span class="line" id="L216"><a href="#L216"> 216</a>       Tri t;Box box;for(int k=0;k&lt;3;++k){t[k]=pd.getPosition(f.id[k]);box.extend(t[k]);sockTip=std::min(sockTip,t[k].x());}</span>
+<span class="line" id="L217"><a href="#L217"> 217</a>       if(!f.region.contains(box)){f.region=box;f.nearby.clear();query(0,f);}</span>
+<span class="line" id="L218"><a href="#L218"> 218</a>       bool any=false,front=false;</span>
+<span class="line" id="L219"><a href="#L219"> 219</a>       for(int j:f.nearby){const auto&amp; o=obstacle[j];if(!box.intersects(o.box))continue;</span>
+<span class="line" id="L220"><a href="#L220"> 220</a>         for(int k=0;k&lt;3;++k){Real x;</span>
+<span class="line" id="L221"><a href="#L221"> 221</a>           if(pierces(t[k],t[(k+1)%3],o.p,x)){any=true;front|=x&lt;footTip+Real(.05);}</span>
+<span class="line" id="L222"><a href="#L222"> 222</a>           if(pierces(o.p[k],o.p[(k+1)%3],t,x)){any=true;front|=x&lt;footTip+Real(.05);}</span>
+<span class="line" id="L223"><a href="#L223"> 223</a>         }</span>
+<span class="line" id="L224"><a href="#L224"> 224</a>       }</span>
+<span class="line" id="L225"><a href="#L225"> 225</a>       crossed+=any;toe+=front;</span>
+<span class="line" id="L226"><a href="#L226"> 226</a>     }</span>
+<span class="line" id="L227"><a href="#L227"> 227</a>     std::cout&lt;&lt;&quot;FACE16,&quot;&lt;&lt;frame&lt;&lt;&quot;,&quot;&lt;&lt;crossed&lt;&lt;&quot;,&quot;&lt;&lt;toe&lt;&lt;&quot;,&quot;&lt;&lt;std::max(Real(0),sockTip-footTip)*1000&lt;&lt;std::endl;</span>
+<span class="line" id="L228"><a href="#L228"> 228</a>   }</span>
+<span class="line" id="L229"><a href="#L229"> 229</a>   void addObstacle(const V&amp; a,const V&amp; b,const V&amp; c) {</span>
+<span class="line" id="L230"><a href="#L230"> 230</a>     V n=(b-a).cross(c-a); if(n.squaredNorm()&lt;1e-20f)return;</span>
+<span class="line" id="L231"><a href="#L231"> 231</a>     Obstacle o{{a,b,c},n.normalized(),Box()};o.box.extend(a);o.box.extend(b);o.box.extend(c);obstacle.push_back(o);</span>
+<span class="line" id="L232"><a href="#L232"> 232</a>   }</span>
+<span class="line" id="L233"><a href="#L233"> 233</a>   void addCloth(const Eigen::Vector3i&amp; ids){cloth.push_back({ids,Box(),{}});}</span>
+<span class="line" id="L234"><a href="#L234"> 234</a>   void initialize(PBD::ParticleData&amp; pd) {</span>
+<span class="line" id="L235"><a href="#L235"> 235</a>     if(obstacle.empty())return;</span>
+<span class="line" id="L236"><a href="#L236"> 236</a>     order.resize(obstacle.size());std::iota(order.begin(),order.end(),0);build(0,int(order.size()));</span>
+<span class="line" id="L237"><a href="#L237"> 237</a>     old.resize(pd.size());fraction.resize(pd.size());limitNormal.assign(pd.size(),V::Zero());</span>
+<span class="line" id="L238"><a href="#L238"> 238</a>     cornerPush.assign(cloth.size()*3,V::Zero());cornerNormal.assign(cloth.size()*3,V::Zero());cornerFraction.assign(cloth.size()*3,Real(1));</span>
+<span class="line" id="L239"><a href="#L239"> 239</a>     vertexStart.assign(pd.size()+1,0);</span>
+<span class="line" id="L240"><a href="#L240"> 240</a>     for(const auto&amp; f:cloth)for(int k=0;k&lt;3;++k)++vertexStart[f.id[k]+1];</span>
+<span class="line" id="L241"><a href="#L241"> 241</a>     for(unsigned i=0;i&lt;pd.size();++i)vertexStart[i+1]+=vertexStart[i];</span>
+<span class="line" id="L242"><a href="#L242"> 242</a>     vertexCorner.resize(cloth.size()*3);std::vector&lt;int&gt; next(vertexStart.begin(),vertexStart.end()-1);</span>
+<span class="line" id="L243"><a href="#L243"> 243</a>     for(size_t fi=0;fi&lt;cloth.size();++fi)for(int k=0;k&lt;3;++k)vertexCorner[next[cloth[fi].id[k]]++]=int(3*fi+k);</span>
+<span class="line" id="L244"><a href="#L244"> 244</a>     for(unsigned i=0;i&lt;pd.size();++i)old[i]=pd.getPosition(i);</span>
+<span class="line" id="L245"><a href="#L245"> 245</a>     for(int k=0;k&lt;5;++k){push(pd);for(unsigned i=0;i&lt;pd.size();++i)old[i]=pd.getPosition(i);}</span>
+<span class="line" id="L246"><a href="#L246"> 246</a>   }</span>
+<span class="line" id="L247"><a href="#L247"> 247</a>   void limitMotion(PBD::ParticleData&amp; pd) {</span>
+<span class="line" id="L248"><a href="#L248"> 248</a>     if(tree.empty())return;</span>
+<span class="line" id="L249"><a href="#L249"> 249</a>     push(pd);</span>
+<span class="line" id="L250"><a href="#L250"> 250</a>     if(parallelKernels){kernelFaces(pd,true);kernelVertices(pd,true);}</span>
+<span class="line" id="L251"><a href="#L251"> 251</a>     else{std::fill(fraction.begin(),fraction.end(),Real(1));pass(pd,true);}</span>
+<span class="line" id="L252"><a href="#L252"> 252</a>     for(unsigned i=0;i&lt;pd.size();++i) {</span>
+<span class="line" id="L253"><a href="#L253"> 253</a>       auto&amp; x=pd.getPosition(i);</span>
+<span class="line" id="L254"><a href="#L254"> 254</a>       if(fraction[i]&lt;1){</span>
+<span class="line" id="L255"><a href="#L255"> 255</a>         if(slideClip){</span>
+<span class="line" id="L256"><a href="#L256"> 256</a>           const V move=x-old[i], normalPart=move.dot(limitNormal[i])*limitNormal[i];</span>
+<span class="line" id="L257"><a href="#L257"> 257</a>           x=old[i]+(move-normalPart)+fraction[i]*normalPart;</span>
+<span class="line" id="L258"><a href="#L258"> 258</a>         }else x=old[i]+fraction[i]*(x-old[i]);</span>
+<span class="line" id="L259"><a href="#L259"> 259</a>       }</span>
+<span class="line" id="L260"><a href="#L260"> 260</a>       old[i]=x;</span>
+<span class="line" id="L261"><a href="#L261"> 261</a>     }</span>
+<span class="line" id="L262"><a href="#L262"> 262</a>   }</span>
+<span class="line" id="L263"><a href="#L263"> 263</a> };</span>
+</pre></html>

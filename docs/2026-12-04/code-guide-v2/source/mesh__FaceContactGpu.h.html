@@ -1,0 +1,28 @@
+<html lang="ko"><meta charset="utf-8"><style>body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}</style><a href="../index.html#files">파일 목록</a><h1>mesh/FaceContactGpu.h</h1><p>실제 GPU 계산을 실행하는 Windows OpenGL 백엔드다. 숨겨진 별도 컨텍스트를 만들고 입력 버퍼 전달 → 셰이더 실행 → 결과 읽기를 수행한다. GUI와 검증 실행 파일이 같은 코드를 사용한다.</p><pre><span class="line" id="L1"><a href="#L1">   1</a> #pragma once</span>
+<span class="line" id="L2"><a href="#L2">   2</a> #include &lt;array&gt;</span>
+<span class="line" id="L3"><a href="#L3">   3</a> #include &lt;vector&gt;</span>
+<span class="line" id="L4"><a href="#L4">   4</a> #include &lt;memory&gt;</span>
+<span class="line" id="L5"><a href="#L5">   5</a> #include &lt;string&gt;</span>
+<span class="line" id="L6"><a href="#L6">   6</a> // Plain packed transfer records; no Eigen alignment assumptions cross the GPU boundary.</span>
+<span class="line" id="L7"><a href="#L7">   7</a> struct FaceContactGpuInput {</span>
+<span class="line" id="L8"><a href="#L8">   8</a>   using F4 = std::array&lt;float,4&gt;;</span>
+<span class="line" id="L9"><a href="#L9">   9</a>   std::vector&lt;F4&gt; oldPosition, position, obstacle0, obstacle1, obstacle2, normal;</span>
+<span class="line" id="L10"><a href="#L10">  10</a>   std::vector&lt;std::array&lt;int,4&gt;&gt; faces;</span>
+<span class="line" id="L11"><a href="#L11">  11</a>   std::vector&lt;int&gt; starts, pairs;</span>
+<span class="line" id="L12"><a href="#L12">  12</a>   bool clip=false;</span>
+<span class="line" id="L13"><a href="#L13">  13</a> };</span>
+<span class="line" id="L14"><a href="#L14">  14</a> // Owns a hidden, isolated OpenGL context. Rendering state is never modified.</span>
+<span class="line" id="L15"><a href="#L15">  15</a> // The same backend is used by the GUI and the headless verification runner.</span>
+<span class="line" id="L16"><a href="#L16">  16</a> class FaceContactGpu {</span>
+<span class="line" id="L17"><a href="#L17">  17</a>  public:</span>
+<span class="line" id="L18"><a href="#L18">  18</a>   FaceContactGpu();</span>
+<span class="line" id="L19"><a href="#L19">  19</a>   ~FaceContactGpu();</span>
+<span class="line" id="L20"><a href="#L20">  20</a>   FaceContactGpu(const FaceContactGpu&amp;)=delete;</span>
+<span class="line" id="L21"><a href="#L21">  21</a>   FaceContactGpu&amp; operator=(const FaceContactGpu&amp;)=delete;</span>
+<span class="line" id="L22"><a href="#L22">  22</a>   void run(const FaceContactGpuInput&amp;,std::vector&lt;FaceContactGpuInput::F4&gt;&amp;);</span>
+<span class="line" id="L23"><a href="#L23">  23</a>   const std::string&amp; renderer() const;</span>
+<span class="line" id="L24"><a href="#L24">  24</a>  private:</span>
+<span class="line" id="L25"><a href="#L25">  25</a>   struct Impl;</span>
+<span class="line" id="L26"><a href="#L26">  26</a>   std::unique_ptr&lt;Impl&gt; impl;</span>
+<span class="line" id="L27"><a href="#L27">  27</a> };</span>
+</pre></html>

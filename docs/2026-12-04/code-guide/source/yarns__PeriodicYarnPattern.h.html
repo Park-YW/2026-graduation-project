@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>yarns/PeriodicYarnPattern.h</title><style>*{box-sizing:border-box}body{margin:0;color:#203044;background:#f4f6f8;font:16px/1.8 "Malgun Gothic",sans-serif}main{max-width:1100px;margin:36px auto;padding:36px;background:white;border-radius:12px}h1{font-size:30px}h2{margin-top:50px;border-bottom:2px solid #b5cfda;padding-bottom:10px}h3{margin-top:28px}a{color:#05639b}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #d9e0e7;padding:10px;vertical-align:top}th{background:#eaf1f7}pre{overflow:auto;background:#132434;color:#eaf2f7;padding:16px;font:13px/1.7 Consolas,monospace;tab-size:2;max-height:680px}pre a{color:#86b4d1;text-decoration:none;display:inline-block;width:44px;user-select:none}.note{border-left:5px solid #3296b3;background:#eff8fa;padding:16px}details{border:1px solid #d8e1e7;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:bold}nav{background:#edf3f7;padding:16px;columns:2}section{scroll-margin-top:18px}code{font-family:Consolas,monospace}pre code{background:none}small{color:#566b7c}.line:target{background:#41536a;display:block}.answer{background:#f1f5e9;padding:12px}@media print{body{background:white}main{margin:0;padding:0}pre{max-height:none;white-space:pre-wrap}nav{display:none}details{break-inside:avoid}h2{break-before:page}}</style><main><a href="../index.html">해설로 돌아가기</a><h1>yarns/PeriodicYarnPattern.h</h1><p>2026-12-04 소스 스냅샷 · 37줄. 줄 번호를 누르면 해당 줄 주소로 이동합니다.</p><pre><span class="line" id="L1"><a href="#L1">1</a>#ifndef __PERIODICYARNPATTERN__H__</span>
+<span class="line" id="L2"><a href="#L2">2</a>#define __PERIODICYARNPATTERN__H__</span>
+<span class="line" id="L3"><a href="#L3">3</a></span>
+<span class="line" id="L4"><a href="#L4">4</a>#include &lt;string&gt;</span>
+<span class="line" id="L5"><a href="#L5">5</a></span>
+<span class="line" id="L6"><a href="#L6">6</a>#include &quot;../EigenDefinitions.h&quot;</span>
+<span class="line" id="L7"><a href="#L7">7</a></span>
+<span class="line" id="L8"><a href="#L8">8</a>// Periodic yarn pattern data, with vertices, periodic edges, etc.</span>
+<span class="line" id="L9"><a href="#L9">9</a>struct PeriodicYarnPattern {</span>
+<span class="line" id="L10"><a href="#L10">10</a>  // load pattern data from file</span>
+<span class="line" id="L11"><a href="#L11">11</a>  void deserialize(const std::string &amp;filename);</span>
+<span class="line" id="L12"><a href="#L12">12</a>  // &#x27;choose&#x27; vertex location such that the pattern is contained in a rectangle</span>
+<span class="line" id="L13"><a href="#L13">13</a>  void rectangulize();</span>
+<span class="line" id="L14"><a href="#L14">14</a>  // recompute a vertex-edge table (for each vertex, index of incident edges)</span>
+<span class="line" id="L15"><a href="#L15">15</a>  void recompute_VE_table();</span>
+<span class="line" id="L16"><a href="#L16">16</a></span>
+<span class="line" id="L17"><a href="#L17">17</a>  // debugging functionality to generate yarnlists of yarns without periodic</span>
+<span class="line" id="L18"><a href="#L18">18</a>  // edges (concatenated and separated by uint32_t::max)</span>
+<span class="line" id="L19"><a href="#L19">19</a>  std::vector&lt;uint32_t&gt; compute_simple_yarns();</span>
+<span class="line" id="L20"><a href="#L20">20</a></span>
+<span class="line" id="L21"><a href="#L21">21</a>  bool isPeriodicEdge(int eix);</span>
+<span class="line" id="L22"><a href="#L22">22</a></span>
+<span class="line" id="L23"><a href="#L23">23</a>  float px = 0;</span>
+<span class="line" id="L24"><a href="#L24">24</a>  float py = 0;</span>
+<span class="line" id="L25"><a href="#L25">25</a>  float r  = 0;</span>
+<span class="line" id="L26"><a href="#L26">26</a>  MatrixGLf Q;             // vertex data [x y z t]</span>
+<span class="line" id="L27"><a href="#L27">27</a>  MatrixXXRMi E;           // periodic edges [v0, v1, di, dj]</span>
+<span class="line" id="L28"><a href="#L28">28</a>  std::vector&lt;scalar&gt; RL;  // restlengths (NOTE: stored per vertex outgoing</span>
+<span class="line" id="L29"><a href="#L29">29</a>                           // edge, not per edge index!)</span>
+<span class="line" id="L30"><a href="#L30">30</a>  MatrixGLf RefD1;  // ref directors (NOTE: stored per vertex outgoing edge, not</span>
+<span class="line" id="L31"><a href="#L31">31</a>                    // per edge index!)</span>
+<span class="line" id="L32"><a href="#L32">32</a>  Vector2s Qmin;</span>
+<span class="line" id="L33"><a href="#L33">33</a>  MatrixXXRMi VE;  // vertex edge table [eix_prev, eix_next]</span>
+<span class="line" id="L34"><a href="#L34">34</a>};</span>
+<span class="line" id="L35"><a href="#L35">35</a>using PYP = PeriodicYarnPattern;  // Periodic Yarn Pattern (alias)</span>
+<span class="line" id="L36"><a href="#L36">36</a></span>
+<span class="line" id="L37"><a href="#L37">37</a>#endif  // __PERIODICYARNPATTERN__H__</span>
+</pre></main></html>
