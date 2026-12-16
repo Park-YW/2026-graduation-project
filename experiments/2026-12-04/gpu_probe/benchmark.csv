@@ -1,0 +1,4 @@
+pairs,cpu_ms,gpu_kernel_ms,gpu_upload_dispatch_readback_ms,flag_mismatches,cpu_capture_mismatches,max_plane_component_error
+256,0.0083,0.006144,0.039,0,0,0
+1024,0.0357,0.007168,0.0502,0,0,0
+133511,7.95,0.088064,3.9523,0,0,1.788139343e-07

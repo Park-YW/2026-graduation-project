@@ -1,0 +1,7 @@
+F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-11-26\build\Release\lab.exe
+F:\GIT - Graduation Project\2026-graduation-project\MADYPG\collision_evidence_20261113
+F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-12-04\review\alternatives\start1_16
+0
+1000
+prod=16
+threads=1

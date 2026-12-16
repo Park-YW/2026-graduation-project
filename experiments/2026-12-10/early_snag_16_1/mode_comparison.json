@@ -1,0 +1,453 @@
+[
+  {
+    "mode": "16",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16\\positions.npy"
+  },
+  {
+    "mode": "16-1",
+    "stationary1622": [
+      {
+        "vertex": 1622,
+        "start": 35,
+        "end": 66,
+        "frames": 32,
+        "neighbor": 1623,
+        "growth_mm": 3.8249188908289025
+      },
+      {
+        "vertex": 1622,
+        "start": 86,
+        "end": 101,
+        "frames": 16,
+        "neighbor": 1618,
+        "growth_mm": 1.08680346938268
+      },
+      {
+        "vertex": 1622,
+        "start": 121,
+        "end": 136,
+        "frames": 16,
+        "neighbor": 1619,
+        "growth_mm": 0.5984443338106207
+      },
+      {
+        "vertex": 1622,
+        "start": 151,
+        "end": 159,
+        "frames": 9,
+        "neighbor": 1629,
+        "growth_mm": 0.09979761470670079
+      },
+      {
+        "vertex": 1622,
+        "start": 176,
+        "end": 190,
+        "frames": 15,
+        "neighbor": 1626,
+        "growth_mm": 0.16248581150981423
+      },
+      {
+        "vertex": 1622,
+        "start": 195,
+        "end": 199,
+        "frames": 5,
+        "neighbor": 1619,
+        "growth_mm": 0.1618585878706469
+      }
+    ],
+    "stuck_vertices": [
+      724,
+      725,
+      1622,
+      1625
+    ],
+    "events": [
+      {
+        "vertex": 1622,
+        "start": 35,
+        "end": 66,
+        "frames": 32,
+        "neighbor": 1623,
+        "growth_mm": 3.8249188908289025
+      },
+      {
+        "vertex": 1625,
+        "start": 42,
+        "end": 66,
+        "frames": 25,
+        "neighbor": 756,
+        "growth_mm": 4.9128310748090875
+      },
+      {
+        "vertex": 724,
+        "start": 65,
+        "end": 72,
+        "frames": 8,
+        "neighbor": 723,
+        "growth_mm": 1.0743812702615934
+      },
+      {
+        "vertex": 725,
+        "start": 65,
+        "end": 72,
+        "frames": 8,
+        "neighbor": 722,
+        "growth_mm": 0.9631208233680884
+      },
+      {
+        "vertex": 1622,
+        "start": 86,
+        "end": 101,
+        "frames": 16,
+        "neighbor": 1618,
+        "growth_mm": 1.08680346938268
+      },
+      {
+        "vertex": 1625,
+        "start": 86,
+        "end": 101,
+        "frames": 16,
+        "neighbor": 1626,
+        "growth_mm": 0.5494315173161688
+      },
+      {
+        "vertex": 1622,
+        "start": 121,
+        "end": 136,
+        "frames": 16,
+        "neighbor": 1619,
+        "growth_mm": 0.5984443338106207
+      },
+      {
+        "vertex": 1625,
+        "start": 121,
+        "end": 136,
+        "frames": 16,
+        "neighbor": 754,
+        "growth_mm": 0.8275854720639231
+      },
+      {
+        "vertex": 1622,
+        "start": 151,
+        "end": 159,
+        "frames": 9,
+        "neighbor": 1629,
+        "growth_mm": 0.09979761470670079
+      },
+      {
+        "vertex": 1622,
+        "start": 176,
+        "end": 190,
+        "frames": 15,
+        "neighbor": 1626,
+        "growth_mm": 0.16248581150981423
+      },
+      {
+        "vertex": 1622,
+        "start": 195,
+        "end": 199,
+        "frames": 5,
+        "neighbor": 1619,
+        "growth_mm": 0.1618585878706469
+      },
+      {
+        "vertex": 1625,
+        "start": 195,
+        "end": 199,
+        "frames": 5,
+        "neighbor": 756,
+        "growth_mm": 0.10284484951226247
+      }
+    ],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1\\positions.npy"
+  },
+  {
+    "mode": "16-1-1",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-1\\positions.npy"
+  },
+  {
+    "mode": "16-1-2",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-2\\positions.npy"
+  },
+  {
+    "mode": "16-1-3",
+    "stationary1622": [],
+    "stuck_vertices": [
+      732,
+      734
+    ],
+    "events": [
+      {
+        "vertex": 732,
+        "start": 48,
+        "end": 112,
+        "frames": 65,
+        "neighbor": 730,
+        "growth_mm": 5.347953754966516
+      },
+      {
+        "vertex": 734,
+        "start": 48,
+        "end": 112,
+        "frames": 65,
+        "neighbor": 738,
+        "growth_mm": 5.304567666828355
+      },
+      {
+        "vertex": 732,
+        "start": 114,
+        "end": 200,
+        "frames": 87,
+        "neighbor": 730,
+        "growth_mm": 1.7262981373878787
+      },
+      {
+        "vertex": 734,
+        "start": 114,
+        "end": 200,
+        "frames": 87,
+        "neighbor": 602,
+        "growth_mm": 2.6653144317418853
+      }
+    ],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-3\\positions.npy"
+  },
+  {
+    "mode": "16-1-4",
+    "stationary1622": [],
+    "stuck_vertices": [
+      754,
+      1626
+    ],
+    "events": [
+      {
+        "vertex": 754,
+        "start": 48,
+        "end": 138,
+        "frames": 91,
+        "neighbor": 756,
+        "growth_mm": 5.066607166651252
+      },
+      {
+        "vertex": 1626,
+        "start": 48,
+        "end": 138,
+        "frames": 91,
+        "neighbor": 1625,
+        "growth_mm": 3.0058484134520533
+      }
+    ],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-4\\positions.npy"
+  },
+  {
+    "mode": "16-1-5",
+    "stationary1622": [],
+    "stuck_vertices": [
+      1577,
+      1585,
+      1590,
+      1595,
+      1599,
+      1600,
+      1603,
+      1604,
+      1613,
+      1618,
+      1621,
+      1624,
+      1627,
+      1628
+    ],
+    "events": [
+      {
+        "vertex": 1621,
+        "start": 44,
+        "end": 200,
+        "frames": 157,
+        "neighbor": 1619,
+        "growth_mm": 8.200997529125342
+      },
+      {
+        "vertex": 1624,
+        "start": 44,
+        "end": 71,
+        "frames": 28,
+        "neighbor": 756,
+        "growth_mm": 7.320290582321169
+      },
+      {
+        "vertex": 1627,
+        "start": 44,
+        "end": 80,
+        "frames": 37,
+        "neighbor": 762,
+        "growth_mm": 7.6815348429741945
+      },
+      {
+        "vertex": 1577,
+        "start": 46,
+        "end": 72,
+        "frames": 27,
+        "neighbor": 1571,
+        "growth_mm": 8.141029322266935
+      },
+      {
+        "vertex": 1628,
+        "start": 46,
+        "end": 200,
+        "frames": 155,
+        "neighbor": 765,
+        "growth_mm": 10.433144811676485
+      },
+      {
+        "vertex": 1599,
+        "start": 60,
+        "end": 67,
+        "frames": 8,
+        "neighbor": 1588,
+        "growth_mm": 10.65288471093585
+      },
+      {
+        "vertex": 1613,
+        "start": 61,
+        "end": 66,
+        "frames": 6,
+        "neighbor": 1612,
+        "growth_mm": 2.8002479280766366
+      },
+      {
+        "vertex": 1618,
+        "start": 61,
+        "end": 66,
+        "frames": 6,
+        "neighbor": 1615,
+        "growth_mm": 1.738845668768274
+      },
+      {
+        "vertex": 1590,
+        "start": 63,
+        "end": 67,
+        "frames": 5,
+        "neighbor": 1588,
+        "growth_mm": 3.534621293883145
+      },
+      {
+        "vertex": 1595,
+        "start": 72,
+        "end": 200,
+        "frames": 129,
+        "neighbor": 1593,
+        "growth_mm": 3.3369374726899856
+      },
+      {
+        "vertex": 1600,
+        "start": 72,
+        "end": 200,
+        "frames": 129,
+        "neighbor": 1612,
+        "growth_mm": 2.8488757367197373
+      },
+      {
+        "vertex": 1577,
+        "start": 74,
+        "end": 200,
+        "frames": 127,
+        "neighbor": 1572,
+        "growth_mm": 5.123405473476321
+      },
+      {
+        "vertex": 1590,
+        "start": 84,
+        "end": 200,
+        "frames": 117,
+        "neighbor": 1589,
+        "growth_mm": 2.556721466779157
+      },
+      {
+        "vertex": 1599,
+        "start": 84,
+        "end": 200,
+        "frames": 117,
+        "neighbor": 1588,
+        "growth_mm": 2.4800596737891816
+      },
+      {
+        "vertex": 1627,
+        "start": 140,
+        "end": 177,
+        "frames": 38,
+        "neighbor": 762,
+        "growth_mm": 0.8145527413951257
+      },
+      {
+        "vertex": 1603,
+        "start": 156,
+        "end": 200,
+        "frames": 45,
+        "neighbor": 719,
+        "growth_mm": 2.8540323011918565
+      },
+      {
+        "vertex": 1604,
+        "start": 156,
+        "end": 200,
+        "frames": 45,
+        "neighbor": 720,
+        "growth_mm": 3.0967667562053887
+      },
+      {
+        "vertex": 1585,
+        "start": 189,
+        "end": 194,
+        "frames": 6,
+        "neighbor": 1617,
+        "growth_mm": 0.05834511263880415
+      }
+    ],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-5\\positions.npy"
+  },
+  {
+    "mode": "16-1-6",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-6\\positions.npy"
+  },
+  {
+    "mode": "16-1-7",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-7\\positions.npy"
+  },
+  {
+    "mode": "16-1-8",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-8\\positions.npy"
+  },
+  {
+    "mode": "16-2",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\results\\gpu_strict\\positions.npy"
+  },
+  {
+    "mode": "16-3",
+    "stationary1622": [],
+    "stuck_vertices": [],
+    "events": [],
+    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-3\\positions.npy"
+  }
+]

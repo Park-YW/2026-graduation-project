@@ -1,0 +1,6 @@
+renderer=NVIDIA GeForce RTX 3070/PCIe/SSE2
+OpenGL=4.6.0 NVIDIA 610.88
+pairs=133511
+31 trials, median; 5 GPU warmups; CPU single thread; fixed inputs from first-frame mode16-1 frames 35,100,500.
+Kernel-only GPU timer excludes transfers; wall time includes upload, dispatch, barrier and synchronous CPU readback. CPU loop includes input unpacking and output packing.
+This is NOT an integrated simulation benchmark. Shared-vertex writes and serial correction dependencies are NOT parallelized.

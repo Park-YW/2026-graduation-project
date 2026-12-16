@@ -1,0 +1,117 @@
+[
+  {
+    "name": "start1_16-1",
+    "returncode": 0,
+    "seconds": 25.465833499998553
+  },
+  {
+    "name": "start1_16-1-3",
+    "returncode": 0,
+    "seconds": 30.370037300002878
+  },
+  {
+    "name": "start1_16-1-1",
+    "returncode": 0,
+    "seconds": 32.03477209999983
+  },
+  {
+    "name": "start1_16-1-2",
+    "returncode": 0,
+    "seconds": 36.83790890000819
+  },
+  {
+    "name": "start1_16-1-5",
+    "returncode": 0,
+    "seconds": 21.812077800001134
+  },
+  {
+    "name": "start1_16-1-6",
+    "returncode": 0,
+    "seconds": 29.923514399997657
+  },
+  {
+    "name": "start1_16-1-4",
+    "returncode": 0,
+    "seconds": 37.07277780000004
+  },
+  {
+    "name": "start1_16-1-7",
+    "returncode": 0,
+    "seconds": 31.472347399991122
+  },
+  {
+    "name": "start1_16-1-8",
+    "returncode": 0,
+    "seconds": 36.2577886999934
+  },
+  {
+    "name": "start343_16-1",
+    "returncode": 0,
+    "seconds": 28.25135710000177
+  },
+  {
+    "name": "start1_16",
+    "returncode": 0,
+    "seconds": 52.655142999996315
+  },
+  {
+    "name": "start1_16-3",
+    "returncode": 0,
+    "seconds": 53.839401500008535
+  },
+  {
+    "name": "start343_16-1-1",
+    "returncode": 0,
+    "seconds": 28.5798758000019
+  },
+  {
+    "name": "start343_16-1-2",
+    "returncode": 0,
+    "seconds": 32.20139220000419
+  },
+  {
+    "name": "start343_16-1-5",
+    "returncode": 0,
+    "seconds": 22.184855700004846
+  },
+  {
+    "name": "start343_16-1-3",
+    "returncode": 0,
+    "seconds": 30.14141289998952
+  },
+  {
+    "name": "start343_16-1-4",
+    "returncode": 0,
+    "seconds": 34.24932940000144
+  },
+  {
+    "name": "start343_16-1-6",
+    "returncode": 0,
+    "seconds": 26.42817769999965
+  },
+  {
+    "name": "start343_16-1-7",
+    "returncode": 0,
+    "seconds": 28.21484450000571
+  },
+  {
+    "name": "start343_16-1-8",
+    "returncode": 0,
+    "seconds": 33.1471232999902
+  },
+  {
+    "name": "start1_original",
+    "returncode": 0,
+    "seconds": 21.181481400009943
+  },
+  {
+    "name": "start343_16",
+    "returncode": 0,
+    "seconds": 46.75088490000053
+  },
+  {
+    "name": "start343_16-3",
+    "returncode": 0,
+    "seconds": 43.145657999994
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "vertex": 502,
+    "neighbor": 505,
+    "start": 176,
+    "end": 180,
+    "duration": 5,
+    "threshold_mm": 0.01,
+    "vertex_travel_mm": 0.02815934925996208,
+    "neighbor_travel_mm": 0.08528096045476193,
+    "edge_start_mm": 8.007904979107815,
+    "edge_end_mm": 8.081475635047676,
+    "growth_mm": 0.07357065593986079
+  }
+]

@@ -1,0 +1,261 @@
+{
+  "baseline_250_equal": true,
+  "manual_samples": 50,
+  "manual_all_equal": true,
+  "manual_checks": [
+    {
+      "run": "run_0002",
+      "frame": 10,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 20,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 30,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 40,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 50,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 60,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 70,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 80,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 90,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 100,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 110,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 120,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 130,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 140,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 150,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 160,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 170,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 180,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 190,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 200,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 210,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 220,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 230,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 240,
+      "equal": true
+    },
+    {
+      "run": "run_0002",
+      "frame": 250,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 10,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 20,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 30,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 40,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 50,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 60,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 70,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 80,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 90,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 100,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 110,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 120,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 130,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 140,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 150,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 160,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 170,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 180,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 190,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 200,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 210,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 220,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 230,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 240,
+      "equal": true
+    },
+    {
+      "run": "run_0003",
+      "frame": 250,
+      "equal": true
+    }
+  ],
+  "staged100_equal": true,
+  "ablation_before35_equal": true,
+  "base1622_travel_34_66_mm": 0.0,
+  "released1622_travel_34_66_mm": 77.88115692138672
+}

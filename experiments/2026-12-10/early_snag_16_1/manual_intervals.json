@@ -1,0 +1,74 @@
+[
+  {
+    "vertex": 1622,
+    "start": 38,
+    "end": 159,
+    "frames": 122,
+    "neighbor": 1618,
+    "growth_mm": 12.1668593345645
+  },
+  {
+    "vertex": 1625,
+    "start": 38,
+    "end": 159,
+    "frames": 122,
+    "neighbor": 1624,
+    "growth_mm": 12.815189671593672
+  },
+  {
+    "vertex": 1629,
+    "start": 57,
+    "end": 91,
+    "frames": 35,
+    "neighbor": 1631,
+    "growth_mm": 0.6368610517321027
+  },
+  {
+    "vertex": 1630,
+    "start": 57,
+    "end": 91,
+    "frames": 35,
+    "neighbor": 1611,
+    "growth_mm": 3.0887043629766175
+  },
+  {
+    "vertex": 1629,
+    "start": 94,
+    "end": 157,
+    "frames": 64,
+    "neighbor": 745,
+    "growth_mm": 0.588145504910166
+  },
+  {
+    "vertex": 1630,
+    "start": 94,
+    "end": 157,
+    "frames": 64,
+    "neighbor": 1611,
+    "growth_mm": 1.4435837421032254
+  },
+  {
+    "vertex": 1622,
+    "start": 168,
+    "end": 200,
+    "frames": 33,
+    "neighbor": 1625,
+    "growth_mm": 3.192503569566597
+  },
+  {
+    "vertex": 1626,
+    "start": 168,
+    "end": 200,
+    "frames": 33,
+    "neighbor": 754,
+    "growth_mm": 2.815444502301471
+  },
+  {
+    "vertex": 1629,
+    "start": 168,
+    "end": 200,
+    "frames": 33,
+    "neighbor": 1630,
+    "growth_mm": 2.128522142279188
+  }
+]

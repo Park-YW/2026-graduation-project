@@ -1,0 +1,14 @@
+{
+  "baseline_all200_bitwise_equal": true,
+  "ablation_before176_bitwise_equal": true,
+  "baseline": {
+    "vertex502_travel_175_180_mm": 0.028159350156784058,
+    "vertex502_displacement_175_180_mm": 0.019764084368944168,
+    "edge502_505_growth_175_180_mm": 0.07356982678174973
+  },
+  "release": {
+    "vertex502_travel_175_180_mm": 0.2539862096309662,
+    "vertex502_displacement_175_180_mm": 0.1789136528968811,
+    "edge502_505_growth_175_180_mm": 0.15096646547317505
+  }
+}

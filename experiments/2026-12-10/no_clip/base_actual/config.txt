@@ -1,0 +1,10 @@
+F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-11-26\build\Release\gpu_face_replay.exe
+F:\GIT - Graduation Project\2026-graduation-project\MADYPG\collision_evidence_20261113
+F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-12-10\no_clip\base_actual
+0
+1000
+prod=16-1
+force=3.01099992
+threads=1
+save=1
+diag=1

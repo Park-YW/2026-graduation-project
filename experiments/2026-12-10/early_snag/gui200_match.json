@@ -1,0 +1,22 @@
+[
+  {
+    "frame": 0,
+    "bitwise_equal": true,
+    "max_error_m": 0.0
+  },
+  {
+    "frame": 175,
+    "bitwise_equal": true,
+    "max_error_m": 0.0
+  },
+  {
+    "frame": 180,
+    "bitwise_equal": true,
+    "max_error_m": 0.0
+  },
+  {
+    "frame": 200,
+    "bitwise_equal": true,
+    "max_error_m": 0.0
+  }
+]

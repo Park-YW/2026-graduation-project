@@ -1,0 +1,68 @@
+{
+  "conditions": {
+    "force": 3,
+    "dt": 0.001,
+    "iterations": 25,
+    "start_frame": 343,
+    "end_frame": 1000,
+    "release_vertex": 9,
+    "release_frame": 500
+  },
+  "validation": {
+    "mode16_1": {
+      "frames": 201,
+      "max_position_error_m": 0.0
+    },
+    "mode16": {
+      "frames": 201,
+      "max_position_error_m": 0.0
+    }
+  },
+  "propagation": [
+    {
+      "frame": 499,
+      "changed_over_0_01mm": 0,
+      "changed_over_1mm": 0,
+      "vertex9_difference_mm": 0.0
+    },
+    {
+      "frame": 500,
+      "changed_over_0_01mm": 35,
+      "changed_over_1mm": 1,
+      "vertex9_difference_mm": 4.25497579574585
+    },
+    {
+      "frame": 501,
+      "changed_over_0_01mm": 70,
+      "changed_over_1mm": 3,
+      "vertex9_difference_mm": 4.978434085845947
+    },
+    {
+      "frame": 510,
+      "changed_over_0_01mm": 524,
+      "changed_over_1mm": 7,
+      "vertex9_difference_mm": 5.605329513549805
+    },
+    {
+      "frame": 600,
+      "changed_over_0_01mm": 2401,
+      "changed_over_1mm": 34,
+      "vertex9_difference_mm": 6.264072895050049
+    },
+    {
+      "frame": 1000,
+      "changed_over_0_01mm": 2404,
+      "changed_over_1mm": 23,
+      "vertex9_difference_mm": 7.218488693237305
+    }
+  ],
+  "vertex9_baseline_max_motion_from343_mm": 0.0,
+  "source_sha256": {
+    "MADYPG/src/mesh/SweptFaceContact.h": "cb9025a30872b8154e777f298df061c9812544247bddc5a99d9facd73f88eb69",
+    "MADYPG/src/mesh/FaceContactSchedule.h": "50ac581c3e419c52450f32f54e46aff0b530e653700983061dc3176dfc47119b"
+  },
+  "edge7_9_ratio_to342": {
+    "500": 2.1422035694122314,
+    "1000": 2.4571661949157715
+  }
+}

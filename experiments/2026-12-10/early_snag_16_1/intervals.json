@@ -1,0 +1,132 @@
+[
+  {
+    "vertex": 1622,
+    "start": 35,
+    "end": 66,
+    "duration": 32,
+    "neighbor": 1623,
+    "edge_start_mm": 13.486897736829468,
+    "edge_end_mm": 17.31181662765837,
+    "growth_mm": 3.8249188908289025
+  },
+  {
+    "vertex": 1625,
+    "start": 42,
+    "end": 66,
+    "duration": 25,
+    "neighbor": 756,
+    "edge_start_mm": 25.606449954496835,
+    "edge_end_mm": 30.519281029305922,
+    "growth_mm": 4.9128310748090875
+  },
+  {
+    "vertex": 724,
+    "start": 65,
+    "end": 72,
+    "duration": 8,
+    "neighbor": 723,
+    "edge_start_mm": 14.514403004009978,
+    "edge_end_mm": 15.588784274271571,
+    "growth_mm": 1.0743812702615934
+  },
+  {
+    "vertex": 725,
+    "start": 65,
+    "end": 72,
+    "duration": 8,
+    "neighbor": 722,
+    "edge_start_mm": 12.960763542739477,
+    "edge_end_mm": 13.923884366107565,
+    "growth_mm": 0.9631208233680884
+  },
+  {
+    "vertex": 1622,
+    "start": 86,
+    "end": 101,
+    "duration": 16,
+    "neighbor": 1618,
+    "edge_start_mm": 22.459972498633064,
+    "edge_end_mm": 23.546775968015744,
+    "growth_mm": 1.08680346938268
+  },
+  {
+    "vertex": 1625,
+    "start": 86,
+    "end": 101,
+    "duration": 16,
+    "neighbor": 1626,
+    "edge_start_mm": 8.632615726197457,
+    "edge_end_mm": 9.182047243513626,
+    "growth_mm": 0.5494315173161688
+  },
+  {
+    "vertex": 1622,
+    "start": 121,
+    "end": 136,
+    "duration": 16,
+    "neighbor": 1619,
+    "edge_start_mm": 14.874468529115248,
+    "edge_end_mm": 15.472912862925869,
+    "growth_mm": 0.5984443338106207
+  },
+  {
+    "vertex": 1625,
+    "start": 121,
+    "end": 136,
+    "duration": 16,
+    "neighbor": 754,
+    "edge_start_mm": 20.43038941835147,
+    "edge_end_mm": 21.257974890415394,
+    "growth_mm": 0.8275854720639231
+  },
+  {
+    "vertex": 1622,
+    "start": 151,
+    "end": 159,
+    "duration": 9,
+    "neighbor": 1629,
+    "edge_start_mm": 2.1038701028393914,
+    "edge_end_mm": 2.203667717546092,
+    "growth_mm": 0.09979761470670079
+  },
+  {
+    "vertex": 1625,
+    "start": 152,
+    "end": 159,
+    "duration": 8,
+    "neighbor": 1626,
+    "edge_start_mm": 10.767592442658428,
+    "edge_end_mm": 10.783472805650138,
+    "growth_mm": 0.015880362991710584
+  },
+  {
+    "vertex": 1622,
+    "start": 176,
+    "end": 190,
+    "duration": 15,
+    "neighbor": 1626,
+    "edge_start_mm": 16.807922921855067,
+    "edge_end_mm": 16.97040873336488,
+    "growth_mm": 0.16248581150981423
+  },
+  {
+    "vertex": 1622,
+    "start": 195,
+    "end": 199,
+    "duration": 5,
+    "neighbor": 1619,
+    "edge_start_mm": 15.43266636162072,
+    "edge_end_mm": 15.594524949491367,
+    "growth_mm": 0.1618585878706469
+  },
+  {
+    "vertex": 1625,
+    "start": 195,
+    "end": 199,
+    "duration": 5,
+    "neighbor": 756,
+    "edge_start_mm": 31.613648456227406,
+    "edge_end_mm": 31.716493305739668,
+    "growth_mm": 0.10284484951226247
+  }
+]

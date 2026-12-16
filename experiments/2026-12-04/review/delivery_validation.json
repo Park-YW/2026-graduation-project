@@ -1,0 +1,9 @@
+{
+  "html_pages_checked": 100,
+  "broken_local_links": [],
+  "viewer_datasets_match_source": 23,
+  "ppt_slides": 10,
+  "browser_visual_check": "blocked: file URL policy",
+  "powerpoint_native_open": "blocked: COM access denied",
+  "ppt_all_slides_rendered_and_visually_reviewed": true
+}

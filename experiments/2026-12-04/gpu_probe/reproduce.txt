@@ -1,0 +1,36 @@
+GPU SAT feasibility probe — 2026-12-04
+
+Purpose
+Frozen-input needsContact comparison, not a replacement for the live solver.
+Production C++ collision sources and GUI executables are unchanged.
+
+Working directory
+F:/GIT - Graduation Project/2026-graduation-project
+
+Build (Release, MSVC)
+cmake --build experiments/2026-11-26/build --config Release --target gpu_pair_capture gpu_sat_probe -- /m:1 /nodeReuse:false
+
+Capture
+experiments/2026-11-26/build/Release/gpu_pair_capture.exe MADYPG/collision_evidence_20261113 experiments/2026-12-04/gpu_probe/results/capture 0 500 17 0
+Use a new output folder to preserve an existing capture.
+Captures both projection and clipping tests at frames 35, 100, 500.
+Record: 45 float32 values = old triangle 3 padded vec4 + proposed triangle 3 padded vec4 + obstacle triangle 3 padded vec4 + padded obstacle normal + CPU boolean and plane vec4.
+
+Benchmark
+experiments/2026-11-26/build/Release/gpu_sat_probe.exe experiments/2026-12-04/gpu_probe/results/capture/pairs.bin experiments/2026-12-04/gpu_probe/sat.comp experiments/2026-12-04/gpu_probe/benchmark
+The program creates a hidden WGL window/context, never displays it, and closes it when finished.
+Output: benchmark.csv, benchmark_machine.txt.
+31 trials, median; 5 GPU warmups. The small cases use prefixes of the captured stream.
+GPU timer measures compute dispatch and barrier only. Wall time includes upload, dispatch, barrier, synchronous readback. CPU is single-threaded and includes input unpacking/output packing.
+
+Validation
+capture_validation.json: capture replay vs prior from_start replay, 500 position arrays, maximum difference 0.
+133511 comparisons; 1054 need contact and 132457 are separated.
+GPU vs CPU boolean mismatch 0 for all captured cases.
+This is sample evidence, not a proof of equivalence on every boundary/degenerate input.
+Live position corrections depend on earlier writes. They have not been ported or parallelized.
+No whole-frame speedup or render FPS measurement has been made.
+
+Guide rebuild
+experiments/2026-11-26/frame500/.venv/Scripts/python.exe experiments/2026-12-04/build_code_guide.py
+Open docs/2026-12-04/code-guide/index.html.

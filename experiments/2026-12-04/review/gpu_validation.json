@@ -1,0 +1,37 @@
+{
+  "correctness": {
+    "dispatches": "52005",
+    "max_push_error_m": "0",
+    "max_fraction_error": "0",
+    "clip_decision_mismatches": "0",
+    "nonfinite": "0"
+  },
+  "all_1001_states_bitwise_equal": true,
+  "timings": [
+    {
+      "case": "16_cpu1",
+      "label": "16 / CPU 1스레드",
+      "median_ms": 55.083025,
+      "hook_ms": 35.366575000000005
+    },
+    {
+      "case": "parallel_cpu1",
+      "label": "병렬 구조 / CPU 1스레드",
+      "median_ms": 64.40232499999999,
+      "hook_ms": 44.085325
+    },
+    {
+      "case": "parallel_cpu4",
+      "label": "병렬 구조 / CPU 4스레드",
+      "median_ms": 22.4269,
+      "hook_ms": 14.2327
+    },
+    {
+      "case": "16-2_gpu",
+      "label": "16-2 / 실제 GPU",
+      "median_ms": 261.9597,
+      "hook_ms": 240.219375
+    }
+  ],
+  "timing_protocol": "Windows Release; fork342 then frames343..443; first5 excluded; save=0 diag=0 verify_gpu=0; median of 96 frame times, then median across 2 uncontended sequential trials. Trial0 excluded because GUI build overlapped. Physics only, no yarn mapping/rendering."
+}

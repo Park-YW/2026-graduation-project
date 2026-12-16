@@ -1,0 +1,186 @@
+from pathlib import Path
+import shutil
+r=Path('F:/GIT - Graduation Project/2026-graduation-project');s=r/'MADYPG/src/mesh';o=r/'experiments/2026-12-04/review/before_gpu';o.mkdir(parents=True,exist_ok=True)
+for rel in ['MADYPG/src/mesh/SweptFaceContact.h','MADYPG/src/mesh/PBDSimulation.cpp','MADYPG/src/mesh/FaceContactSchedule.h','MADYPG/src/MainApplication.cpp','MADYPG/src/CMakeLists.txt','experiments/2026-11-26/CMakeLists.txt','experiments/2026-12-04/claude/lab.cpp']:
+ shutil.copy2(r/rel,o/rel.replace('/','__'))
+(s/'FaceContactGpu.h').write_text('''#pragma once
+#include <array>
+#include <vector>
+#include <memory>
+#include <string>
+// Plain packed transfer records; no Eigen alignment assumptions cross the GPU boundary.
+struct FaceContactGpuInput {
+  using F4 = std::array<float,4>;
+  std::vector<F4> oldPosition, position, obstacle0, obstacle1, obstacle2, normal;
+  std::vector<std::array<int,4>> faces;
+  std::vector<int> starts, pairs;
+  bool clip=false;
+};
+// Owns a hidden, isolated OpenGL context. Rendering state is never modified.
+// The same backend is used by the GUI and the headless verification runner.
+class FaceContactGpu {
+ public:
+  FaceContactGpu();
+  ~FaceContactGpu();
+  FaceContactGpu(const FaceContactGpu&)=delete;
+  FaceContactGpu& operator=(const FaceContactGpu&)=delete;
+  void run(const FaceContactGpuInput&,std::vector<FaceContactGpuInput::F4>&);
+  const std::string& renderer() const;
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl;
+};
+''',encoding='utf8')
+shader=(r/'experiments/2026-12-04/claude/gpu/face_kernel.comp').read_text()
+shader=shader.replace('      float end = dot(planeN, b[k]) - planeLevel;', '      if (curPos[id[k]].w == 0.0) continue; // fixed vertices\n      float end = dot(planeN, b[k]) - planeLevel;')
+(s/'FaceContactGpuShader.h').write_text('// Adapted from Claude face_kernel.comp; curPos.w carries inverse mass.\n#pragma once\ninline constexpr const char* kFaceContactShader = R"GLSL(\n'+shader+'\n)GLSL";\n',encoding='utf8')
+# Reuse only function declarations from the previously verified WGL diagnostic.
+probe=(r/'experiments/2026-12-04/gpu_probe/probe.cpp').read_text();decl=probe[probe.index('#define GL_FN'):probe.index('#define LOAD')]
+decl=decl.replace('GL_FN(void,glUniform1ui,GLint,GLuint);','GL_FN(void,glUniform1i,GLint,GLint);')
+decl+='GL_FN(void,glDeleteShader,GLuint);\nGL_FN(void,glDeleteProgram,GLuint);\nGL_FN(void,glDeleteBuffers,GLsizei,const GLuint*);\n'
+code='''#include "FaceContactGpu.h"
+#include "FaceContactGpuShader.h"
+#include <stdexcept>
+#include <iostream>
+#include <algorithm>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <GL/gl.h>
+struct FaceContactGpu::Impl {
+'''+decl+'''
+  HWND window=nullptr; HDC dc=nullptr; HGLRC context=nullptr;
+  GLuint program=0,buffers[10]={}; size_t capacity[10]={}; bool staticUploaded=false;
+  std::string renderer;
+  struct Current {
+    HDC dc=wglGetCurrentDC(); HGLRC context=wglGetCurrentContext();
+    ~Current(){wglMakeCurrent(dc,context);}
+  };
+  static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){return DefWindowProcW(w,m,a,b);}
+  void init(){
+    Current previous;
+    WNDCLASSW wc={};wc.style=CS_OWNDC;wc.lpfnWndProc=proc;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"MADYPGFaceCompute";
+    if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("GPU window class");
+    window=CreateWindowW(wc.lpszClassName,L"Face compute",WS_OVERLAPPEDWINDOW,0,0,16,16,nullptr,nullptr,wc.hInstance,nullptr);
+    if(!window)throw std::runtime_error("GPU hidden context window"); dc=GetDC(window);
+    PIXELFORMATDESCRIPTOR p={};p.nSize=sizeof(p);p.nVersion=1;p.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;p.iPixelType=PFD_TYPE_RGBA;p.cColorBits=24;
+    int format=ChoosePixelFormat(dc,&p);if(!format||!SetPixelFormat(dc,format,&p))throw std::runtime_error("GPU pixel format");
+    context=wglCreateContext(dc);if(!context||!wglMakeCurrent(dc,context))throw std::runtime_error("GPU context");
+    renderer=reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+#define LOAD(name) name=reinterpret_cast<T_##name>(wglGetProcAddress(#name));if(!name||reinterpret_cast<intptr_t>(name)<=3||reinterpret_cast<intptr_t>(name)==-1)throw std::runtime_error(#name)
+'''
+import re
+for name in re.findall(r'GL_FN\([^,]+,([^,]+),',decl):code+='    LOAD('+name+');\n'
+code+='''#undef LOAD
+    GLint count=0;glGetIntegerv(0x90DD,&count);if(count<10)throw std::runtime_error("GPU needs ten compute SSBO bindings");
+    GLuint shader=glCreateShader(0x91B9);const char* source=kFaceContactShader;glShaderSource(shader,1,&source,nullptr);glCompileShader(shader);
+    GLint ok=0;char log[8192]={};glGetShaderiv(shader,0x8B81,&ok);
+    if(!ok){glGetShaderInfoLog(shader,sizeof(log),nullptr,log);glDeleteShader(shader);throw std::runtime_error(log);}
+    program=glCreateProgram();glAttachShader(program,shader);glLinkProgram(program);glDeleteShader(shader);glGetProgramiv(program,0x8B82,&ok);
+    if(!ok){glGetProgramInfoLog(program,sizeof(log),nullptr,log);throw std::runtime_error(log);}
+    glGenBuffers(10,buffers);glUseProgram(program);
+    std::cout<<"FACE_GPU_BACKEND,"<<renderer<<",OpenGL="<<glGetString(GL_VERSION)<<std::endl;
+  }
+  void upload(int slot,const void* data,size_t bytes){
+    constexpr GLenum SSBO=0x90D2;
+    glBindBuffer(SSBO,buffers[slot]);
+    if(capacity[slot]<std::max(bytes,size_t(16))){capacity[slot]=std::max(bytes,size_t(16));glBufferData(SSBO,capacity[slot],nullptr,0x88EA);}
+    if(data&&bytes)glBufferSubData(SSBO,0,bytes,data);
+    glBindBufferBase(SSBO,slot,buffers[slot]);
+  }
+  void run(const FaceContactGpuInput& in,std::vector<FaceContactGpuInput::F4>& out){
+    Current previous;if(!wglMakeCurrent(dc,context))throw std::runtime_error("GPU activation");
+    glUseProgram(program);
+    upload(0,in.oldPosition.data(),in.oldPosition.size()*16);upload(1,in.position.data(),in.position.size()*16);
+    if(!staticUploaded){
+      upload(2,in.faces.data(),in.faces.size()*16);upload(3,in.obstacle0.data(),in.obstacle0.size()*16);upload(4,in.obstacle1.data(),in.obstacle1.size()*16);upload(5,in.obstacle2.data(),in.obstacle2.size()*16);upload(6,in.normal.data(),in.normal.size()*16);staticUploaded=true;
+    }
+    upload(7,in.starts.data(),in.starts.size()*4);upload(8,in.pairs.data(),in.pairs.size()*4);
+    out.resize(in.faces.size()*3);upload(9,nullptr,out.size()*16);
+    glUniform1i(glGetUniformLocation(program,"clipPass"),in.clip?1:0);glUniform1i(glGetUniformLocation(program,"faceCount"),int(in.faces.size()));
+    glDispatchCompute(GLuint((in.faces.size()+63)/64),1,1);
+    // BUFFER_UPDATE barrier makes shader stores visible to synchronous CPU readback.
+    glMemoryBarrier(0x0200|0x2000);glBindBuffer(0x90D2,buffers[9]);glGetBufferSubData(0x90D2,0,out.size()*16,out.data());
+    GLenum error=glGetError();if(error)throw std::runtime_error("Face GPU GL error "+std::to_string(error));
+  }
+  ~Impl(){
+    Current previous;
+    if(context&&wglMakeCurrent(dc,context)){if(glDeleteBuffers)glDeleteBuffers(10,buffers);if(program&&glDeleteProgram)glDeleteProgram(program);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(context);}
+    if(dc&&window)ReleaseDC(window,dc);if(window)DestroyWindow(window);
+  }
+};
+#else
+struct FaceContactGpu::Impl {std::string renderer;void init(){throw std::runtime_error("16-2 GPU backend currently requires Windows WGL");}void run(const FaceContactGpuInput&,std::vector<FaceContactGpuInput::F4>&){}};
+#endif
+FaceContactGpu::FaceContactGpu():impl(new Impl){impl->init();}
+FaceContactGpu::~FaceContactGpu()=default;
+void FaceContactGpu::run(const FaceContactGpuInput& i,std::vector<FaceContactGpuInput::F4>& o){impl->run(i,o);}
+const std::string& FaceContactGpu::renderer()const{return impl->renderer;}
+'''
+(s/'FaceContactGpu.cpp').write_text(code,encoding='utf8')
+p=s/'SweptFaceContact.h';t=p.read_text();t=t.replace('#include <numeric>','#include <numeric>\n#include <functional>\n#include "FaceContactGpu.h"')
+t=t.replace('  int build(int begin,int end) {','''  FaceContactGpuInput gpuInput;
+  std::vector<FaceContactGpuInput::F4> gpuOutput;
+  void kernelFacesGpu(const PBD::ParticleData& pd,bool clip) {
+    auto pack=[](const V& v,float w=0.f){return FaceContactGpuInput::F4{float(v.x()),float(v.y()),float(v.z()),w};};
+    if(gpuInput.faces.empty()){
+      for(const auto& f:cloth)gpuInput.faces.push_back({f.id[0],f.id[1],f.id[2],0});
+      for(const auto& o:obstacle){gpuInput.obstacle0.push_back(pack(o.p[0]));gpuInput.obstacle1.push_back(pack(o.p[1]));gpuInput.obstacle2.push_back(pack(o.p[2]));gpuInput.normal.push_back(pack(o.n));}
+    }
+    gpuInput.oldPosition.resize(pd.size());gpuInput.position.resize(pd.size());
+    for(unsigned i=0;i<pd.size();++i){gpuInput.oldPosition[i]=pack(old[i]);gpuInput.position[i]=pack(pd.getPosition(i),float(pd.getInvMass(i)));}
+    gpuInput.starts.clear();gpuInput.pairs.clear();gpuInput.starts.push_back(0);gpuInput.clip=clip;
+    for(auto& f:cloth){
+      Box bounds;for(int k=0;k<3;++k){bounds.extend(old[f.id[k]]);bounds.extend(pd.getPosition(f.id[k]));}
+      bounds.min().array()-=skin;bounds.max().array()+=skin;
+      if(f.region.isEmpty()||!f.region.contains(bounds)){f.region=bounds;f.region.min().array()-=Real(.004);f.region.max().array()+=Real(.004);f.nearby.clear();query(0,f);std::sort(f.nearby.begin(),f.nearby.end());}
+      gpuInput.pairs.insert(gpuInput.pairs.end(),f.nearby.begin(),f.nearby.end());gpuInput.starts.push_back(int(gpuInput.pairs.size()));
+    }
+    gpuKernel(gpuInput,gpuOutput);++gpuDispatches;
+    if(verifyGpu){
+      kernelFacesCpu(pd,clip);
+      for(size_t i=0;i<gpuOutput.size();++i){const auto& g=gpuOutput[i];const V v(g[0],g[1],g[2]);
+        if(!v.allFinite()||!std::isfinite(g[3]))++gpuNonfinite;
+        if(clip){maxGpuFractionError=std::max(maxGpuFractionError,double(std::abs(cornerFraction[i]-g[3])));gpuClipDecisionMismatch+=(cornerFraction[i]<1)!=(g[3]<1);}
+        else maxGpuPushError=std::max(maxGpuPushError,double((cornerPush[i]-v).norm()));
+      }
+    }
+    for(size_t i=0;i<gpuOutput.size();++i){const auto& g=gpuOutput[i];if(clip){cornerNormal[i]=V(g[0],g[1],g[2]);cornerFraction[i]=g[3];}else cornerPush[i]=V(g[0],g[1],g[2]);}
+  }
+  void kernelFaces(const PBD::ParticleData& pd,bool clip){if(gpuKernel)kernelFacesGpu(pd,clip);else kernelFacesCpu(pd,clip);}
+  int build(int begin,int end) {''')
+t=t.replace('  void kernelFaces(const PBD::ParticleData& pd,bool clip) {','  void kernelFacesCpu(const PBD::ParticleData& pd,bool clip) {')
+t=t.replace('  bool parallelKernels=false;', '''  std::function<void(const FaceContactGpuInput&,std::vector<FaceContactGpuInput::F4>&)> gpuKernel;
+  bool verifyGpu=false;
+  double maxGpuPushError=0,maxGpuFractionError=0;
+  size_t gpuDispatches=0,gpuNonfinite=0,gpuClipDecisionMismatch=0;
+  bool parallelKernels=false;''')
+p.write_text(t,encoding='utf8')
+p=s/'PBDSimulation.cpp';t=p.read_text();t=t.replace('        faceContact->slideClip = faceContactMode(mode)->slideClip;', '''        faceContact->slideClip = faceContactMode(mode)->slideClip;
+        if(mode==18){
+          try {
+            auto gpu=std::make_shared<FaceContactGpu>();
+            faceContact->gpuKernel=[gpu](const FaceContactGpuInput& in,std::vector<FaceContactGpuInput::F4>& out){gpu->run(in,out);};
+          } catch(const std::exception& e) {
+            std::cerr<<"16-2 GPU unavailable; using CPU parallel reference: "<<e.what()<<std::endl;
+          }
+        }''');p.write_text(t,encoding='utf8')
+p=r/'MADYPG/src/CMakeLists.txt';t=p.read_text();t+='\nif(WIN32)\n  target_link_libraries(mesh2yarns PRIVATE opengl32 gdi32 user32)\nendif()\n';p.write_text(t,encoding='utf8')
+# A separate runner preserves Claude's lab.cpp and accepts gpu=1 for actual hardware.
+p=r/'experiments/2026-12-04/claude/lab.cpp';t=p.read_text();t=t.replace('#include "FaceContactLab.h"','#include "../claude/FaceContactLab.h"');t=t.replace('  production.parallelKernels=faceContactMode(prod)->parallelKernels;production.slideClip=faceContactMode(prod)->slideClip;','''  production.parallelKernels=faceContactMode(prod)->parallelKernels;production.slideClip=faceContactMode(prod)->slideClip;
+  if(geti("gpu",0)){
+    if(!production.parallelKernels){std::cerr<<"gpu requires a parallel contact mode";return 2;}
+    auto gpu=std::make_shared<FaceContactGpu>();
+    production.gpuKernel=[gpu](const FaceContactGpuInput& in,std::vector<FaceContactGpuInput::F4>& out){gpu->run(in,out);};
+    production.verifyGpu=geti("verify_gpu",0)!=0;
+  }''');t=t.replace(' std::ofstream cfg(out+"/config.txt");', ''' std::ofstream check(out+"/gpu_check.csv");check<<std::setprecision(12)<<"dispatches,max_push_error_m,max_fraction_error,clip_decision_mismatches,nonfinite\\n"<<production.gpuDispatches<<","<<production.maxGpuPushError<<","<<production.maxGpuFractionError<<","<<production.gpuClipDecisionMismatch<<","<<production.gpuNonfinite<<"\\n";
+ std::ofstream cfg(out+"/config.txt");''');(r/'experiments/2026-12-04/review/gpu_replay.cpp').write_text(t,encoding='utf8')
+p=r/'experiments/2026-11-26/CMakeLists.txt';t=p.read_text();t+='''
+# Hardware path and CPU reference, using the production backend.
+add_executable(gpu_face_replay ../2026-12-04/review/gpu_replay.cpp "${SRC}/mesh/FaceContactGpu.cpp" "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(gpu_face_replay PRIVATE study_pbd ZLIB::ZLIB opengl32 gdi32 user32)
+add_custom_command(TARGET gpu_face_replay POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:gpu_face_replay>")
+''';p.write_text(t,encoding='utf8')
+print('GPU backend and isolated verification runner written; Claude lab preserved.')

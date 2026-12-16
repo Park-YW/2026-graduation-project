@@ -1,0 +1,310 @@
+[
+  {
+    "path": "MADYPG/src/collision_probe.cpp",
+    "sha256": "89096a0c6a7416c0ed5256256d6678cb6b573fdc95be06fea46219ee8fed2368"
+  },
+  {
+    "path": "MADYPG/src/diagnostics.cpp",
+    "sha256": "91ebdeed54ef0b00a87a9a7a79a12ce12ab779c7101c92af97097fd3824840cc"
+  },
+  {
+    "path": "MADYPG/src/EigenDefinitions.h",
+    "sha256": "0a002ae2916ed589c52d7bae44c9f30c206c9beffe1362f8d0eb24f28ad448b9"
+  },
+  {
+    "path": "MADYPG/src/MainApplication.cpp",
+    "sha256": "26041adb6b3ddbbca54d204d4f081fc65b734fb230782c0cd399e81361cd28b7"
+  },
+  {
+    "path": "MADYPG/src/MainApplication.h",
+    "sha256": "e0c54af3586303c2ee118d124379baa3c731fe978d280b96835f111285251d62"
+  },
+  {
+    "path": "MADYPG/src/obj2bin.cpp",
+    "sha256": "e05e2e9f6d1fb818bad99f9e100bf7b0ca6678692bc0a308df88cd3559042e83"
+  },
+  {
+    "path": "MADYPG/src/VectorBuffer.h",
+    "sha256": "00b046edf2eacd00ea184805ffae2cabb6b778cf4a2a052ea939a48da4e54606"
+  },
+  {
+    "path": "MADYPG/src/arcball/ArcBall.cpp",
+    "sha256": "a0459750ee936ed6cadc32db16c13fedb68763ae22e4d3224e0403eb84aaff0e"
+  },
+  {
+    "path": "MADYPG/src/arcball/ArcBall.h",
+    "sha256": "2540b111eda53d6e7f265e1fc6572d92a75ed08c640dc7a59f725fcd09c640e3"
+  },
+  {
+    "path": "MADYPG/src/arcball/ArcBallCamera.h",
+    "sha256": "f1210a11346c75da3164b0b45420e40fdd1bd18285d8243ddda0010b7d1833bf"
+  },
+  {
+    "path": "MADYPG/src/io/bitsery_eigen.h",
+    "sha256": "0006b594a9a0260158a7fbbfa0aa01d28b08719099f2264d456dc8c7a21730cd"
+  },
+  {
+    "path": "MADYPG/src/io/export_fbx.cpp",
+    "sha256": "3b3871b1d680b1a00ff27a1f4518fb58746524bd4b8205bba67a5685dcc14a54"
+  },
+  {
+    "path": "MADYPG/src/io/export_fbx.h",
+    "sha256": "b66382e9b9f400a4308b8395abaa1815c06eb6473a88aa5a864b0353b91e249f"
+  },
+  {
+    "path": "MADYPG/src/io/framesio.cpp",
+    "sha256": "5cf237a1ba1867efd75202d50d815db6ae09fe74e6163dd94358098493c212a6"
+  },
+  {
+    "path": "MADYPG/src/io/framesio.h",
+    "sha256": "000f21ebb15d0ae354e45307d6cbd5625ded92f627d6df2b4f894f132f23ceee"
+  },
+  {
+    "path": "MADYPG/src/io/load_scene.cpp",
+    "sha256": "8a63561acd22ccdbd4bcac899edec032a1c0a642ed4d557b7c382baac57e8b6c"
+  },
+  {
+    "path": "MADYPG/src/io/load_scene.h",
+    "sha256": "f5f1f1eb57b9b1ed4f239f7b284df33938e3498fac70fb86c293de4f3755d421"
+  },
+  {
+    "path": "MADYPG/src/io/objio.cpp",
+    "sha256": "a20204136c804481cfe76d7246099a8681cda9a90fce09094b7b5e02110b0a80"
+  },
+  {
+    "path": "MADYPG/src/io/objio.h",
+    "sha256": "d8a89a1bed9bccfdb92c31fe8927dde74df7437230aa372b34d9ebe9eb00a4e1"
+  },
+  {
+    "path": "MADYPG/src/io/trafoio.cpp",
+    "sha256": "a59f5302c11e4cdda65766939f49d15694c2538b84d5082afa4c0780b3132047"
+  },
+  {
+    "path": "MADYPG/src/io/trafoio.h",
+    "sha256": "7d768da40eb6dc08a9bb9ab11cb77a239008f28811283265ad79a0519f06d95b"
+  },
+  {
+    "path": "MADYPG/src/mesh/AbstractMeshProvider.h",
+    "sha256": "9ed1525bd7e2d14bcfc7bc56ae4f5d0b13e6aed1756ce5f6206a90cab5a15da1"
+  },
+  {
+    "path": "MADYPG/src/mesh/BinSeqAnimation.h",
+    "sha256": "d9bcb4d6cc3a3b1ebdd01e5ef6d91dc42d28ed5be7f91edc34cfdbe8eb76f515"
+  },
+  {
+    "path": "MADYPG/src/mesh/FaceContactGpu.cpp",
+    "sha256": "4722b5ba6bee1f7f8b830756b856a05a391b6a272b05079af2a7e60238984234"
+  },
+  {
+    "path": "MADYPG/src/mesh/FaceContactGpu.h",
+    "sha256": "fc8607eaedf10af6c5dd134e213585c4ee79d925e9c7d68327cab8b2a2b9f8a9"
+  },
+  {
+    "path": "MADYPG/src/mesh/FaceContactGpuShader.h",
+    "sha256": "c49b016cf540191ece4ffdc177c18572bf9014835eca6169824671da88db86a7"
+  },
+  {
+    "path": "MADYPG/src/mesh/FaceContactSchedule.h",
+    "sha256": "769970378624487f23b372e313db62ebf349419e13156fbae2f294ece5b2f49f"
+  },
+  {
+    "path": "MADYPG/src/mesh/Frame.h",
+    "sha256": "8d42aeeb27a67343ce67db1a8ca78a98226ddff57fa23ce0f0c507acc82c3894"
+  },
+  {
+    "path": "MADYPG/src/mesh/Mesh.cpp",
+    "sha256": "475812c98e57202001996cf2c6f416a191c79fac15c52b02423340563ce030fd"
+  },
+  {
+    "path": "MADYPG/src/mesh/Mesh.h",
+    "sha256": "97546610674cf557f3284dad84f56544c1b708b76343ca572f779af642dfe256"
+  },
+  {
+    "path": "MADYPG/src/mesh/ObjSeqAnimation.h",
+    "sha256": "b7b758108c488800d1bc49fe21ed015d492d994702f03a3348e5f751e7a27826"
+  },
+  {
+    "path": "MADYPG/src/mesh/PBDConstraints.cpp",
+    "sha256": "cda140fd7592efb3ddb494c98e2dee3eebb98d5c3026081722aea33b83d043ba"
+  },
+  {
+    "path": "MADYPG/src/mesh/PBDConstraints.h",
+    "sha256": "d2ec3360fabdc3a2952658e23530748d9315190d0c895f4ddeb993829c536c4e"
+  },
+  {
+    "path": "MADYPG/src/mesh/PBDSimulation.cpp",
+    "sha256": "f4a851b4ab2c5f17497b6cbc0a7a0a7c863bd345848eb594a16fda804df8dbf8"
+  },
+  {
+    "path": "MADYPG/src/mesh/PBDSimulation.h",
+    "sha256": "1ed54c0f5f78e4f6f0d64834ae0af2c5c07c5f70e4c9f1cceb2e56bab6b0c1e1"
+  },
+  {
+    "path": "MADYPG/src/mesh/SequenceProjection.h",
+    "sha256": "448542e7d23e6f4dd523429442624fd8070235a8a9f16f6769ca7e5d4b862860"
+  },
+  {
+    "path": "MADYPG/src/mesh/SweptFaceContact.h",
+    "sha256": "ad5ba6cd5df58ce01af81d8b8e1a9d52dd9217a72412edd3608d4109ab704dbb"
+  },
+  {
+    "path": "MADYPG/src/mesh/Trafo.h",
+    "sha256": "135fc9150359fed1f57e5cbbc20747e9f2673fb8ac629f18b6da3c2f9ccd5b74"
+  },
+  {
+    "path": "MADYPG/src/render/MeshDrawable.h",
+    "sha256": "472414fada9f28d0f10705a36134b584b048a399146f3bef0ec8aa9ee83eae53"
+  },
+  {
+    "path": "MADYPG/src/render/ObsMeshDrawable.h",
+    "sha256": "5bbd30baed1410ef52692bf691de320bca02dd0d04657efc3f35ef9fc67ad0ad"
+  },
+  {
+    "path": "MADYPG/src/render/render_definitions.h",
+    "sha256": "125d190b2f7130ae13248866193fc023a916ba124660528db75910d9a5fb6c88"
+  },
+  {
+    "path": "MADYPG/src/render/YarnDrawable.h",
+    "sha256": "ca39787435dbb48f22de78d2ceb079f57d35884b61160fb995f446220fc78c80"
+  },
+  {
+    "path": "MADYPG/src/utils/debug_includes.h",
+    "sha256": "758b86991e159c69f0c0041cc442789d261b5466858ba8d61f76b195e23bb683"
+  },
+  {
+    "path": "MADYPG/src/utils/debug_logging.cpp",
+    "sha256": "ca2b4baa4b2f92dc6c570618cb6703012acb8f6eaf4352e81c47ed6b39aca2ac"
+  },
+  {
+    "path": "MADYPG/src/utils/debug_logging.h",
+    "sha256": "3568b5bc207f5dbabb6ecf0019f3416ea78ac515b05af788bf2da2c0d73683a1"
+  },
+  {
+    "path": "MADYPG/src/utils/debug_macros.h",
+    "sha256": "38e1fc26b21391781b0991895ee2064fb07c3f543aa4e5247a78bf89d1be5e54"
+  },
+  {
+    "path": "MADYPG/src/utils/debug_singleton.h",
+    "sha256": "7973c6d221db8ac9d20adadc22875dda1feee4da8e408f3de61b3fe8d227a109"
+  },
+  {
+    "path": "MADYPG/src/utils/debug_timer.h",
+    "sha256": "442b0c7afb743127aaee3443a55aff2ca46f962db29e53262df68227b3f738ac"
+  },
+  {
+    "path": "MADYPG/src/utils/threadutils.h",
+    "sha256": "76e026861b7b7a3fc58af2ab90d187b522c6b0e336be1c13573bd65f15ec63f2"
+  },
+  {
+    "path": "MADYPG/src/yarns/Grid.cpp",
+    "sha256": "ad1bf73b3f3c8951b297163f5a39f6c7ca43ee9c4027993856bbb269f64eaedc"
+  },
+  {
+    "path": "MADYPG/src/yarns/Grid.h",
+    "sha256": "a875cfafb35a522a1f0ad63646a22ace741413ede7fcf7bf82896d6ecfdd2988"
+  },
+  {
+    "path": "MADYPG/src/yarns/Model.cpp",
+    "sha256": "41cd9b047ef8c2cdbf297feee3d6e29d6678316c90483d28c07176f48a5c46d0"
+  },
+  {
+    "path": "MADYPG/src/yarns/Model.h",
+    "sha256": "e4a9d9f411d3c6bb43f5cd57cc10aae1e92ea917ae2a8d75cee123f14505b7b8"
+  },
+  {
+    "path": "MADYPG/src/yarns/Model4D.h",
+    "sha256": "2493afd918eafed4a687a5644440d6376d01395d2db540904783c475dbf7a3b4"
+  },
+  {
+    "path": "MADYPG/src/yarns/PeriodicYarnPattern.cpp",
+    "sha256": "7b852661f1ddac975ca1c5f3181b07a5a202bfd4408fe52ca3d729963060eea3"
+  },
+  {
+    "path": "MADYPG/src/yarns/PeriodicYarnPattern.h",
+    "sha256": "6547d5481581385fd3f17b9e019ba03561d5a5e764d6d2bb50e6e86779345524"
+  },
+  {
+    "path": "MADYPG/src/yarns/YarnMapper.cpp",
+    "sha256": "372d0b8e21d98508c6a810905a6bd8ae26bcd10630b45f8d4389790a0387f002"
+  },
+  {
+    "path": "MADYPG/src/yarns/YarnMapper.h",
+    "sha256": "4e1d6923f510ebd1e0112f8fc182e6112d75967a7aaa2a2b47af0118604fc037"
+  },
+  {
+    "path": "MADYPG/src/yarns/YarnSoup.cpp",
+    "sha256": "f12dcb0f12dd41a8cd95e268ea32d5e16c23ffddb4b646854463f74dad36928f"
+  },
+  {
+    "path": "MADYPG/src/yarns/YarnSoup.h",
+    "sha256": "5b16ded903392f5ed32c247b7e35b33105e79938e5e630f2e10437fe1dc86ad6"
+  },
+  {
+    "path": "MADYPG/src/yarns/shaders/DeformShader.cpp",
+    "sha256": "77797f976978c63153573ba8c3b8dea6f599486bc276feb6d86040d8e0a9175d"
+  },
+  {
+    "path": "MADYPG/src/yarns/shaders/DeformShader.h",
+    "sha256": "06d96176aaf43f69606c0514f0bcfae9ab95ce63a9419b052766b738e44c997f"
+  },
+  {
+    "path": "MADYPG/src/yarns/shaders/ShaderSettings.h",
+    "sha256": "222afab082a964d7bc992757f1d04267c38c98284e0417a94dee577074b99ecd"
+  },
+  {
+    "path": "MADYPG/src/yarns/shaders/ShellMapShader.cpp",
+    "sha256": "56be87fa83f02a04222a7885784c20ab8387d17def54f81f3a539ed336751f5d"
+  },
+  {
+    "path": "MADYPG/src/yarns/shaders/ShellMapShader.h",
+    "sha256": "52724961435ccccadc0468513d8e5b0139038a2d122292a756d78c923fda42a3"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/GroundShader.cpp",
+    "sha256": "4355b72f82b8635e72dca84b5b7c75941662b012142fce769f00f8194c5d64b8"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/GroundShader.h",
+    "sha256": "f2f8b437d0054621237b7471e0d424966d8c10a9694b3646f79d7922968c9eb5"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/MeshShader.cpp",
+    "sha256": "063415a388e9d7a2eb952df550c70ff75018ced8a2493ddf029e177c1be71f57"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/MeshShader.h",
+    "sha256": "4e052a2dd71add0ce1cd25bbb786897e5d77a07ff74e0cef4be14cfdadd743fc"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/ObsMeshShader.cpp",
+    "sha256": "7c42ae2c0a2b9cdccb01f4653fba89c93d6a95ec64ff5a98da10955595b0ff86"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/ObsMeshShader.h",
+    "sha256": "66cf4f088485cca314d52ebad3462c53b1e08fbb30fda1a599d45333a4e4b680"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/SsaoApplyShader.cpp",
+    "sha256": "93e50248659aba1cbfea56381cc1555f09413ee1e80ef492ad1cfe54ce1efe97"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/SsaoApplyShader.h",
+    "sha256": "ae7c9d72295d6e9332d877758e83a31bd63e3e2d452e883a1fda9712861c16fa"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/SsaoShader.cpp",
+    "sha256": "650b8e25d9b43c767451ebd57fcff8ffb2ff45ec4803379e409aef9808a634ad"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/SsaoShader.h",
+    "sha256": "1be8c6d04efda79c0bc69d14522b180d910336df75e3a5e1f47aba6aeba75364"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/YarnShader.cpp",
+    "sha256": "d159b58101a34c615d62748af787c88581ed683d962e6d637a44de78a591dfb5"
+  },
+  {
+    "path": "MADYPG/src/render/shaders/YarnShader.h",
+    "sha256": "bf5dc9d7cecf40d6934030f0a52b19da506a3ca4e79a2289b258373d92e8f21d"
+  }
+]

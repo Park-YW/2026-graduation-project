@@ -1,0 +1,39 @@
+{
+  "force": 3,
+  "start_frame": 1,
+  "last_frame": 1000,
+  "original_only_steps": 0,
+  "first_zero_fraction_frame": 29,
+  "tracked_vertex": 1622,
+  "first_full_frame_freeze": 35,
+  "continuous_same_position_frames": [
+    215,
+    1000
+  ],
+  "edge_vertices": [
+    1622,
+    1626
+  ],
+  "edge_length_ratio_to_initial_at1000": 2.883068561553955,
+  "first_zero_event_in_frame35": {
+    "frame": 35.0,
+    "iteration": 5.0,
+    "vertex": 1622.0,
+    "cloth_face": 3823.0,
+    "obstacle_face": 1552.0,
+    "start_mm": 0.176936388016,
+    "end_mm": -0.265322625637,
+    "fraction": 0.0,
+    "proposed_motion_mm": 1.59335768223
+  },
+  "final_metrics": {
+    "branch": "trace",
+    "frame": 1000,
+    "min_sdf_m": 0.0015291631351703,
+    "inside_vertices": 0,
+    "invalid_sdf_vertices": 1365,
+    "toe_escape_mm": 0,
+    "max_speed_mps": 10.412513732910156
+  },
+  "finite_position_arrays": 1000
+}

@@ -1,0 +1,83 @@
+{
+  "results": [
+    {
+      "label": "16-1 force3",
+      "frames": 1000,
+      "finite": true,
+      "max_crossed_faces": 0,
+      "final_crossed_faces": 0,
+      "frames_with_crossing": 0,
+      "first_crossing_frame": null,
+      "final_inside": 0,
+      "final_invalid_sdf": 1365,
+      "max_edge_ratio": 5.661197666003153,
+      "final_max_edge_ratio": 5.41017409955933,
+      "frozen1622_max": 785,
+      "frozen1625_max": 39,
+      "any_vertex_max_frozen": 785,
+      "travel1622_34_66_mm": 0.0
+    },
+    {
+      "label": "16-1-9 force3",
+      "frames": 1000,
+      "finite": true,
+      "max_crossed_faces": 2,
+      "final_crossed_faces": 0,
+      "frames_with_crossing": 1,
+      "first_crossing_frame": 134,
+      "final_inside": 0,
+      "final_invalid_sdf": 0,
+      "max_edge_ratio": 5.079680456530016,
+      "final_max_edge_ratio": 4.480504985169321,
+      "frozen1622_max": 0,
+      "frozen1625_max": 0,
+      "any_vertex_max_frozen": 0,
+      "travel1622_34_66_mm": 96.95066191160001
+    },
+    {
+      "label": "16-1 force3.011",
+      "frames": 1000,
+      "finite": true,
+      "max_crossed_faces": 0,
+      "final_crossed_faces": 0,
+      "frames_with_crossing": 0,
+      "first_crossing_frame": null,
+      "final_inside": 0,
+      "final_invalid_sdf": 171,
+      "max_edge_ratio": 9.375446739294373,
+      "final_max_edge_ratio": 9.375446739294373,
+      "frozen1622_max": 833,
+      "frozen1625_max": 122,
+      "any_vertex_max_frozen": 833,
+      "travel1622_34_66_mm": 6.370031962412329
+    },
+    {
+      "label": "16-1-9 force3.011",
+      "frames": 1000,
+      "finite": true,
+      "max_crossed_faces": 9,
+      "final_crossed_faces": 5,
+      "frames_with_crossing": 933,
+      "first_crossing_frame": 67,
+      "final_inside": 1,
+      "final_invalid_sdf": 665,
+      "max_edge_ratio": 7.957644152389202,
+      "final_max_edge_ratio": 7.729389323417612,
+      "frozen1622_max": 0,
+      "frozen1625_max": 0,
+      "any_vertex_max_frozen": 0,
+      "travel1622_34_66_mm": 86.13189648628078
+    }
+  ],
+  "verification": {
+    "old_force3_200_frames_unchanged": true,
+    "independent_100_frames_exact": true,
+    "gui_checkpoints": {
+      "0": true,
+      "1": true,
+      "35": true,
+      "66": true,
+      "100": true
+    }
+  }
+}

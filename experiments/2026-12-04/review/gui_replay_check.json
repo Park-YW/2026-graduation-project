@@ -1,0 +1,8 @@
+{
+  "gui_mode": "16-1-7",
+  "gui_threads": 4,
+  "replay_threads": 1,
+  "frame": 1000,
+  "positions_bitwise_equal": true,
+  "max_error_m": 0.0
+}

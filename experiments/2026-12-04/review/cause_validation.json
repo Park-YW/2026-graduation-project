@@ -1,0 +1,150 @@
+{
+  "comparison": [
+    {
+      "mode": "orig0",
+      "frame": 343,
+      "sdf_inside": 6,
+      "invalid": 0,
+      "python_crossed": 39,
+      "cpp_crossed": 39
+    },
+    {
+      "mode": "orig0",
+      "frame": 500,
+      "sdf_inside": 30,
+      "invalid": 0,
+      "python_crossed": 81,
+      "cpp_crossed": 81
+    },
+    {
+      "mode": "orig0",
+      "frame": 543,
+      "sdf_inside": 30,
+      "invalid": 0,
+      "python_crossed": 81,
+      "cpp_crossed": 81
+    },
+    {
+      "mode": "sdf0",
+      "frame": 343,
+      "sdf_inside": 0,
+      "invalid": 0,
+      "python_crossed": 32,
+      "cpp_crossed": 32
+    },
+    {
+      "mode": "sdf0",
+      "frame": 500,
+      "sdf_inside": 0,
+      "invalid": 0,
+      "python_crossed": 57,
+      "cpp_crossed": 57
+    },
+    {
+      "mode": "sdf0",
+      "frame": 543,
+      "sdf_inside": 0,
+      "invalid": 0,
+      "python_crossed": 60,
+      "cpp_crossed": 60
+    },
+    {
+      "mode": "face0",
+      "frame": 343,
+      "sdf_inside": 0,
+      "invalid": 0,
+      "python_crossed": 0,
+      "cpp_crossed": 0
+    },
+    {
+      "mode": "face0",
+      "frame": 500,
+      "sdf_inside": 0,
+      "invalid": 0,
+      "python_crossed": 0,
+      "cpp_crossed": 0
+    },
+    {
+      "mode": "face0",
+      "frame": 543,
+      "sdf_inside": 0,
+      "invalid": 0,
+      "python_crossed": 0,
+      "cpp_crossed": 0
+    }
+  ],
+  "face2397": [
+    {
+      "frame": 341,
+      "ids": [
+        13,
+        17,
+        18
+      ],
+      "sdf_mm": [
+        2.0530677623477094,
+        0.45299436659463077,
+        2.058128964566305
+      ],
+      "intersecting_foot_faces": []
+    },
+    {
+      "frame": 342,
+      "ids": [
+        13,
+        17,
+        18
+      ],
+      "sdf_mm": [
+        2.045055670932999,
+        0.4401773768018169,
+        2.0459113546234797
+      ],
+      "intersecting_foot_faces": []
+    },
+    {
+      "frame": 343,
+      "ids": [
+        13,
+        17,
+        18
+      ],
+      "sdf_mm": [
+        2.0339149182107756,
+        0.4267246431492125,
+        2.034805908100839
+      ],
+      "intersecting_foot_faces": [
+        1407,
+        1472,
+        1473,
+        1548,
+        1549,
+        1554
+      ]
+    },
+    {
+      "frame": 344,
+      "ids": [
+        13,
+        17,
+        18
+      ],
+      "sdf_mm": [
+        2.0228432934265,
+        0.4117334754710002,
+        2.0220306853126324
+      ],
+      "intersecting_foot_faces": [
+        1407,
+        1472,
+        1473,
+        1548,
+        1549,
+        1554
+      ]
+    }
+  ],
+  "method": "float64 plane-segment intersection + Gram barycentric solve; all AABB pairs; not production SAT/BVH",
+  "limits": "open interiors only; coplanar/touching/degenerate cases excluded; end states only"
+}
