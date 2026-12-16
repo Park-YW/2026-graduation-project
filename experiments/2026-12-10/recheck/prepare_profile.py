@@ -1,0 +1,15 @@
+from pathlib import Path
+r=Path(__file__).resolve().parents[3];dest=Path(__file__).parent
+s=(r/'MADYPG/src/mesh/SweptFaceContact.h').read_text(encoding='utf-8')
+s=s.replace('#include "FaceContactGpu.h"','#include "mesh/FaceContactGpu.h"').replace('class SweptFaceContact {','class ProfiledFaceContact {')
+s=s.replace('  void kernelFacesCpu(const PBD::ParticleData& pd,bool clip) {','  void kernelFacesCpu(const PBD::ParticleData& pd,bool clip) {\n    auto begin=std::chrono::steady_clock::now();')
+s=s.replace('  }\n  void kernelVertices(PBD::ParticleData& pd,bool clip) {','    faceCpuMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();\n  }\n  void kernelVertices(PBD::ParticleData& pd,bool clip) {\n    auto begin=std::chrono::steady_clock::now();')
+s=s.replace('  }\n  void push(PBD::ParticleData& pd) {','    vertexGatherMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();\n  }\n  void push(PBD::ParticleData& pd) {')
+s=s.replace('  bool verifyGpu=false;','  double faceCpuMs=0,vertexGatherMs=0;\n  bool verifyGpu=false;')
+(dest/'ProfiledFaceContact.h').write_text(s,encoding='utf-8')
+s=(r/'experiments/2026-12-04/review/gpu_replay.cpp').read_text(encoding='utf-8')
+s=s.replace('#include "../claude/FaceContactLab.h"','#include "../../2026-12-04/claude/FaceContactLab.h"').replace('#include "mesh/SweptFaceContact.h"','#include "ProfiledFaceContact.h"\nusing SweptFaceContact=ProfiledFaceContact;')
+s=s.replace(' return 0;',' std::ofstream breakdown(out+"/breakdown.csv");breakdown<<"face_cpu_ms,vertex_gather_ms,steps\\n"<<std::setprecision(12)<<production.faceCpuMs<<","<<production.vertexGatherMs<<","<<horizon<<"\\n";\n return 0;')
+(dest/'gather_replay.cpp').write_text(s,encoding='utf-8')
+assert 'vertexGatherMs+=' in (dest/'ProfiledFaceContact.h').read_text()
+print('Created isolated phase profiler; production source unchanged')

@@ -39,3 +39,40 @@ add_custom_command(TARGET toe_contact_trace POST_BUILD COMMAND ${CMAKE_COMMAND} 
 add_executable(mode16_1_benchmark mode16_1/benchmark.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
 target_link_libraries(mode16_1_benchmark PRIVATE study_pbd ZLIB::ZLIB)
 add_custom_command(TARGET mode16_1_benchmark POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:mode16_1_benchmark>")
+
+# Isolated diagnostic replay; production collision header is unchanged.
+add_executable(snag_replay ../2026-12-04/snag/replay.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(snag_replay PRIVATE study_pbd ZLIB::ZLIB)
+add_custom_command(TARGET snag_replay POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:snag_replay>")
+
+add_executable(gpu_pair_capture ../2026-12-04/gpu_probe/capture.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(gpu_pair_capture PRIVATE study_pbd ZLIB::ZLIB)
+add_custom_command(TARGET gpu_pair_capture POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:gpu_pair_capture>")
+
+add_executable(gpu_sat_probe ../2026-12-04/gpu_probe/probe.cpp)
+target_link_libraries(gpu_sat_probe PRIVATE study_pbd opengl32 gdi32 user32)
+
+# 2026-12-04 Claude: schedule/kernel/clip variants (16-2, 16-1-1 ... 16-1-8) and the checks behind them.
+add_executable(lab ../2026-12-04/claude/lab.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(lab PRIVATE study_pbd ZLIB::ZLIB)
+add_custom_command(TARGET lab POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:lab>")
+
+# Hardware path and CPU reference, using the production backend.
+add_executable(gpu_face_replay ../2026-12-04/review/gpu_replay.cpp "${SRC}/mesh/FaceContactGpu.cpp" "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(gpu_face_replay PRIVATE study_pbd ZLIB::ZLIB opengl32 gdi32 user32)
+add_custom_command(TARGET gpu_face_replay POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VCPKG}/bin/zlib1.dll" "$<TARGET_FILE_DIR:gpu_face_replay>")
+add_executable(gpu_face_contract ../2026-12-04/review/gpu_contract.cpp "${SRC}/mesh/FaceContactGpu.cpp")
+target_link_libraries(gpu_face_contract PRIVATE study_pbd opengl32 gdi32 user32)
+add_executable(face_schedule_contract ../2026-12-04/review/schedule_contract.cpp)
+add_executable(early_snag_replay ../2026-12-10/early_snag/replay.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(early_snag_replay PRIVATE study_pbd ZLIB::ZLIB)
+add_executable(early_16_1_replay ../2026-12-10/early_snag_16_1/replay.cpp "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(early_16_1_replay PRIVATE study_pbd ZLIB::ZLIB)
+add_executable(fps_contract ../2026-12-10/fps_contract.cpp)
+add_executable(gather_replay ../2026-12-10/recheck/gather_replay.cpp "${SRC}/mesh/FaceContactGpu.cpp" "${SRC}/mesh/PBDConstraints.cpp" "${DEPS}/cnpy/cnpy.cpp")
+target_link_libraries(gather_replay PRIVATE study_pbd ZLIB::ZLIB opengl32 gdi32 user32)
+add_executable(precision_strict ../2026-12-10/precision_probe.cpp "${SRC}/mesh/FaceContactGpu.cpp" "${DEPS}/cnpy/cnpy.cpp")
+add_executable(precision_fp32 ../2026-12-10/precision_probe.cpp ../2026-12-10/fp32_probe/FaceContactGpu.cpp "${DEPS}/cnpy/cnpy.cpp")
+foreach(probe precision_strict precision_fp32)
+  target_link_libraries(${probe} PRIVATE study_pbd ZLIB::ZLIB opengl32 gdi32 user32)
+endforeach()

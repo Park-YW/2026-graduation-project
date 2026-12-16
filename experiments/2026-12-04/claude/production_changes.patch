@@ -1,0 +1,301 @@
+--- a/MADYPG/src/mesh/FaceContactSchedule.h
++++ b/MADYPG/src/mesh/FaceContactSchedule.h
+@@ -1,6 +1,63 @@
+ #pragma once
+-// Internal mode 17 is the user-visible variation 16-1.
+-inline bool isFaceContactSequence(int mode) { return mode == 16 || mode == 17; }
+-inline bool shouldRunFaceContact(int mode, unsigned iteration) {
+-  return mode == 16 || (mode == 17 && iteration > 0 && iteration % 5 == 0);
++#include <string>
++// Triangle contact variants. Internal ids continue after the SDF sequences 0..15.
++//
++//  id  name     when limitMotion runs in one step (25 iterations)        kernel       clip
++//  16  16       after the prediction and after every iteration (26)      sequential   stop
++//  17  16-1     after iterations 5,10,15,20,25 (5)                       sequential   stop
++//  18  16-2     as 16 (26)                                               parallel     stop
++//  19  16-1-1   after iterations 3,6,...,24 (8)                          sequential   stop
++//  20  16-1-2   after iterations 2,4,...,24 (12)                         sequential   stop
++//  21  16-1-3   after iterations 3,6,...,24 and 25 (9)                   sequential   stop
++//  22  16-1-4   after iterations 2,4,...,24 and 25 (13)                  sequential   stop
++//  23  16-1-5   after iteration 25 only (1)                              sequential   stop
++//  24  16-1-6   as 16-1 (5)                                              sequential   slide
++//  25  16-1-7   as 16-1 (5)                                              parallel     stop
++//  26  16-1-8   as 16-1-3 (9)                                            parallel     stop
++//  27  16-3     as 16 (26)                                               sequential   slide
++//
++// kernel "parallel": SweptFaceContact::parallelKernels (face kernel + vertex kernel).
++// clip "slide":      SweptFaceContact::slideClip (only the normal part of a move is cut).
++struct FaceContactMode {
++  const char* name;
++  int period;            // 0: no periodic call
++  bool afterPrediction;  // iteration 0
++  bool afterLast;        // iteration == total
++  bool parallelKernels;
++  bool slideClip;
++};
++constexpr int kFirstFaceContactSequence = 16;
++constexpr int kLastPhysicsSequence = 27;
++inline const FaceContactMode* faceContactMode(int mode) {
++  static const FaceContactMode table[] = {
++    {"16",     1, true,  false, false, false},
++    {"16-1",   5, false, false, false, false},
++    {"16-2",   1, true,  false, true,  false},
++    {"16-1-1", 3, false, false, false, false},
++    {"16-1-2", 2, false, false, false, false},
++    {"16-1-3", 3, false, true,  false, false},
++    {"16-1-4", 2, false, true,  false, false},
++    {"16-1-5", 0, false, true,  false, false},
++    {"16-1-6", 5, false, false, false, true},
++    {"16-1-7", 5, false, false, true,  false},
++    {"16-1-8", 3, false, true,  true,  false},
++    {"16-3",   1, true,  false, false, true},
++  };
++  return mode >= kFirstFaceContactSequence && mode <= kLastPhysicsSequence ? &table[mode - kFirstFaceContactSequence] : nullptr;
++}
++inline bool isFaceContactSequence(int mode) { return faceContactMode(mode) != nullptr; }
++// total: number of position iterations of the step. Callers that pass no total
++// (16 and 16-1 experiments) get the previous behaviour.
++inline bool shouldRunFaceContact(int mode, unsigned iteration, unsigned total = 0) {
++  const FaceContactMode* m = faceContactMode(mode);
++  if (!m) return false;
++  if (iteration == 0) return m->afterPrediction;
++  if (m->afterLast && iteration == total) return true;
++  return m->period > 0 && iteration % unsigned(m->period) == 0;
++}
++// "16-1", "16-2", "16-3", "16-1-3", ... or a plain number.
++inline int physicsSequenceFromName(const std::string& value) {
++  for (int mode = kFirstFaceContactSequence; mode <= kLastPhysicsSequence; ++mode)
++    if (value == faceContactMode(mode)->name) return mode;
++  return std::stoi(value);
+ }
+--- a/MADYPG/src/mesh/SweptFaceContact.h
++++ b/MADYPG/src/mesh/SweptFaceContact.h
+@@ -21,6 +21,12 @@
+   std::vector<Face> cloth;
+   std::vector<V> old;
+   std::vector<Real> fraction;
++  // slideClip: plane normal that produced fraction[i]
++  std::vector<V> limitNormal;
++  // parallelKernels: one slot per face corner, gathered per vertex
++  std::vector<V> cornerPush, cornerNormal;
++  std::vector<Real> cornerFraction;
++  std::vector<int> vertexStart, vertexCorner;
+ 
+   int build(int begin,int end) {
+     int index=int(tree.size()); Node node; node.begin=begin; node.end=end;
+@@ -82,7 +88,10 @@
+           if(end>=skin)continue;
+           if(clip){
+             Real start=plane.n.dot(a[k])-plane.level;
+-            if(start>0 && end<start) fraction[id]=std::min(fraction[id],std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1)));
++            if(start>0 && end<start) {
++              Real candidate=std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1));
++              if(candidate<fraction[id]){fraction[id]=candidate;limitNormal[id]=plane.n;}
++            }
+           }else{
+             b[k]+=(skin-end)*plane.n; pd.getPosition(id)=b[k];
+             bounds.extend(b[k]);
+@@ -91,6 +100,66 @@
+       }
+     }
+   }
++  // ---- 16-2: the same contact rule in two data-parallel kernels -------------
++  // Face kernel: one cloth face per loop pass. Reads old and current positions,
++  // writes only its own three corner slots. Vertex kernel: one vertex per loop
++  // pass, reads the corner slots of its faces. No pass reads what another pass
++  // writes, so the result is the same for any thread count or execution order.
++  // experiments/2026-12-04/claude/gpu/face_kernel.comp is the face kernel as a
++  // compute shader.
++  void kernelFaces(const PBD::ParticleData& pd,bool clip) {
++    const int n=int(cloth.size());
++    #pragma omp parallel for schedule(static)
++    for(int fi=0;fi<n;++fi) {
++      Face& f=cloth[fi];
++      Tri a,b,b0;Box bounds;
++      for(int k=0;k<3;++k){a[k]=old[f.id[k]];b[k]=pd.getPosition(f.id[k]);bounds.extend(a[k]);bounds.extend(b[k]);
++        cornerPush[3*fi+k]=V::Zero();cornerFraction[3*fi+k]=1;}
++      b0=b;
++      bounds.min().array()-=skin;bounds.max().array()+=skin;
++      if(f.region.isEmpty() || !f.region.contains(bounds)){
++        f.region=bounds; f.region.min().array()-=Real(.004);f.region.max().array()+=Real(.004);
++        f.nearby.clear();query(0,f);std::sort(f.nearby.begin(),f.nearby.end());
++      }
++      for(int j:f.nearby){
++        const auto& o=obstacle[j];if(!o.box.intersects(bounds))continue;
++        Plane plane;if(!needsContact(a,b,o,plane))continue;
++        for(int k=0;k<3;++k){
++          int id=f.id[k]; if(pd.getInvMass(id)==0)continue;
++          Real end=plane.n.dot(b[k])-plane.level;
++          if(end>=skin)continue;
++          if(clip){
++            Real start=plane.n.dot(a[k])-plane.level;
++            if(start>0 && end<start){
++              Real candidate=std::clamp((start-skin*.9f)/(start-end),Real(0),Real(1));
++              if(candidate<cornerFraction[3*fi+k]){cornerFraction[3*fi+k]=candidate;cornerNormal[3*fi+k]=plane.n;}
++            }
++          }else{ b[k]+=(skin-end)*plane.n; bounds.extend(b[k]); }
++        }
++      }
++      if(!clip)for(int k=0;k<3;++k)cornerPush[3*fi+k]=b[k]-b0[k];
++    }
++  }
++  void kernelVertices(PBD::ParticleData& pd,bool clip) {
++    const int n=int(pd.size());
++    #pragma omp parallel for schedule(static)
++    for(int i=0;i<n;++i){
++      if(clip){
++        Real best=1;V normal=V::Zero();
++        for(int c=vertexStart[i];c<vertexStart[i+1];++c){int s=vertexCorner[c];if(cornerFraction[s]<best){best=cornerFraction[s];normal=cornerNormal[s];}}
++        fraction[i]=best;limitNormal[i]=normal;
++      }else{
++        // the largest push among the faces sharing this vertex
++        V largest=V::Zero();
++        for(int c=vertexStart[i];c<vertexStart[i+1];++c){const V& d=cornerPush[vertexCorner[c]];if(d.squaredNorm()>largest.squaredNorm())largest=d;}
++        if(largest.squaredNorm()>0)pd.getPosition(i)+=largest;
++      }
++    }
++  }
++  void push(PBD::ParticleData& pd) {
++    if(parallelKernels){kernelFaces(pd,false);kernelVertices(pd,false);}
++    else pass(pd,false);
++  }
+   // Independent endpoint diagnostic: a segment pierces the open triangle.
+   static bool pierces(const V& a,const V& b,const Tri& t,Real& hitX) {
+     Eigen::Vector3d e=(t[1]-t[0]).cast<double>(),f=(t[2]-t[0]).cast<double>();
+@@ -102,6 +171,9 @@
+     hitX=a.x()+Real(s)*d.x();return true;
+   }
+  public:
++  // Set before initialize(). Both false: the original 16 behaviour.
++  bool parallelKernels=false;   // 16-2, 16-1-7, 16-1-8
++  bool slideClip=false;         // 16-1-6, 16-3: a limited vertex keeps the part of its move along the plane
+   void report(PBD::ParticleData& pd,int frame) {
+     if(tree.empty())return;
+     int crossed=0,toe=0;Real footTip=tree[0].box.min().x(),sockTip=std::numeric_limits<Real>::max();
+@@ -127,15 +199,29 @@
+   void initialize(PBD::ParticleData& pd) {
+     if(obstacle.empty())return;
+     order.resize(obstacle.size());std::iota(order.begin(),order.end(),0);build(0,int(order.size()));
+-    old.resize(pd.size());fraction.resize(pd.size());
++    old.resize(pd.size());fraction.resize(pd.size());limitNormal.assign(pd.size(),V::Zero());
++    cornerPush.assign(cloth.size()*3,V::Zero());cornerNormal.assign(cloth.size()*3,V::Zero());cornerFraction.assign(cloth.size()*3,Real(1));
++    vertexStart.assign(pd.size()+1,0);
++    for(const auto& f:cloth)for(int k=0;k<3;++k)++vertexStart[f.id[k]+1];
++    for(unsigned i=0;i<pd.size();++i)vertexStart[i+1]+=vertexStart[i];
++    vertexCorner.resize(cloth.size()*3);std::vector<int> next(vertexStart.begin(),vertexStart.end()-1);
++    for(size_t fi=0;fi<cloth.size();++fi)for(int k=0;k<3;++k)vertexCorner[next[cloth[fi].id[k]]++]=int(3*fi+k);
+     for(unsigned i=0;i<pd.size();++i)old[i]=pd.getPosition(i);
+-    for(int k=0;k<5;++k){pass(pd,false);for(unsigned i=0;i<pd.size();++i)old[i]=pd.getPosition(i);}
++    for(int k=0;k<5;++k){push(pd);for(unsigned i=0;i<pd.size();++i)old[i]=pd.getPosition(i);}
+   }
+   void limitMotion(PBD::ParticleData& pd) {
+     if(tree.empty())return;
+-    pass(pd,false);std::fill(fraction.begin(),fraction.end(),Real(1));pass(pd,true);
++    push(pd);
++    if(parallelKernels){kernelFaces(pd,true);kernelVertices(pd,true);}
++    else{std::fill(fraction.begin(),fraction.end(),Real(1));pass(pd,true);}
+     for(unsigned i=0;i<pd.size();++i) {
+-      auto& x=pd.getPosition(i); if(fraction[i]<1)x=old[i]+fraction[i]*(x-old[i]);
++      auto& x=pd.getPosition(i);
++      if(fraction[i]<1){
++        if(slideClip){
++          const V move=x-old[i], normalPart=move.dot(limitNormal[i])*limitNormal[i];
++          x=old[i]+(move-normalPart)+fraction[i]*normalPart;
++        }else x=old[i]+fraction[i]*(x-old[i]);
++      }
+       old[i]=x;
+     }
+   }
+--- a/MADYPG/src/mesh/PBDSimulation.cpp
++++ b/MADYPG/src/mesh/PBDSimulation.cpp
+@@ -570,6 +570,8 @@
+       auto& pd = m_model->getParticles();
+       if (!faceContact) {
+         faceContact = std::make_unique<SweptFaceContact>();
++        faceContact->parallelKernels = faceContactMode(mode)->parallelKernels;
++        faceContact->slideClip = faceContactMode(mode)->slideClip;
+         auto& obstacle = m_obstacles.front().mesh;
+         for (const auto& f : obstacle.F.cpu()) {
+           const auto ids = f.map();
+@@ -579,7 +581,7 @@
+         faceContact->initialize(pd);
+       }
+       static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
+-        if (shouldRunFaceContact(mode, iteration)) faceContact->limitMotion(pd);
++        if (shouldRunFaceContact(mode, iteration, total)) faceContact->limitMotion(pd);
+       });
+     } else if (mode >= 7 && mode <= 12) {
+       static_cast<PBD::TimeStepController*>(ts)->stepWithProjectionHook(*m_model, [&](unsigned iteration) {
+--- a/MADYPG/src/MainApplication.cpp
++++ b/MADYPG/src/MainApplication.cpp
+@@ -3,6 +3,7 @@
+ #include "MainApplication.h"
+ 
+ #include "io/load_scene.h"
++#include "mesh/FaceContactSchedule.h"
+ 
+ #include <iomanip>
+ #include <sstream>
+@@ -216,7 +217,7 @@
+     else if (a == "--debug") _batchMode = true;
+     else if (key == "--outputdir") { _outputDir = val; outputSpecified = true; }
+     else if (key == "--sequence-start") _sequenceStart = std::stoi(val);
+-    else if (key == "--physics-sequence") _physicsSequence = val == "16-1" ? 17 : std::stoi(val);
++    else if (key == "--physics-sequence") _physicsSequence = physicsSequenceFromName(val);
+     else if (key == "--iterations") _debugIterations = std::stoi(val);
+     else if (key == "--capture-frames") {
+       std::istringstream values(val); std::string frame;
+@@ -255,7 +256,7 @@
+   if (hidden && !_debugMode) throw std::runtime_error("--hidden requires --debug");
+   _hiddenDebug = hidden;
+   _draftForce = _debugForce; _draftDt = _debugDt;
+-  if (_physicsSequence < 0 || _physicsSequence > 17) throw std::runtime_error("Invalid physics sequence");
++  if (_physicsSequence < 0 || _physicsSequence > kLastPhysicsSequence) throw std::runtime_error("Invalid physics sequence");
+   if (_sequenceStart < 1) throw std::runtime_error("Invalid sequence start");
+   _draftSequenceStart = _sequenceStart;
+   _draftSequenceIndex = _physicsSequence;
+@@ -1590,8 +1591,19 @@
+     u8"14   수동 단계 조립 대조군",
+     u8"15   마지막 투영 + 잔여 관통 재탐색",
+     u8"16   베이스 메시 삼각형 연속 접촉",
+-    u8"16-1   삼각형 접촉: 천 보정 5회마다"
++    u8"16-1   삼각형 접촉: 천 보정 5회마다",
++    u8"16-2   삼각형 접촉: 병렬 구조 (면별 계산 후 정점별 최대 밀어내기)",
++    u8"16-1-1   삼각형 접촉: 3회마다",
++    u8"16-1-2   삼각형 접촉: 2회마다",
++    u8"16-1-3   삼각형 접촉: 3회마다 + 마지막 반복 뒤",
++    u8"16-1-4   삼각형 접촉: 2회마다 + 마지막 반복 뒤",
++    u8"16-1-5   삼각형 접촉: 마지막 반복 뒤 1회",
++    u8"16-1-6   삼각형 접촉: 5회마다 + 평면 방향 이동 유지",
++    u8"16-1-7   삼각형 접촉: 5회마다 + 병렬 구조",
++    u8"16-1-8   삼각형 접촉: 3회마다 + 마지막 반복 뒤 + 병렬 구조",
++    u8"16-3   삼각형 접촉: 16번 + 평면 방향 이동 유지"
+   };
++  static_assert(sizeof(sequences)/sizeof(sequences[0]) == kLastPhysicsSequence + 1, "one label per physics sequence");
+   ImGui::Text(u8"현재 물리 시퀀스  %s", sequences[_physicsSequence]);
+   ImGui::SetNextItemWidth(365);
+   ImGui::Combo(u8"물리 시퀀스", &_draftSequenceIndex, sequences, IM_ARRAYSIZE(sequences));
+--- a/MADYPG/PROJECTION_NOTES.md
++++ b/MADYPG/PROJECTION_NOTES.md
+@@ -23,8 +23,21 @@
+ | 14 | 수동 단계 조립 대조군 |
+ | 15 | 마지막 투영 후 잔여 관통 재탐색 |
+ | 16 | 베이스 메시 삼각형 연속 접촉 |
++| 16-1 | 삼각형 접촉을 천 보정 5회마다 |
++| 16-2 | 16과 같은 시점, 병렬 구조 (면별 계산 후 정점별 최대 밀어내기) |
++| 16-1-1 | 삼각형 접촉을 3회마다 (3, 6, ..., 24) |
++| 16-1-2 | 삼각형 접촉을 2회마다 (2, 4, ..., 24) |
++| 16-1-3 | 3회마다 + 마지막 반복 뒤 |
++| 16-1-4 | 2회마다 + 마지막 반복 뒤 |
++| 16-1-5 | 마지막 반복 뒤 1회 |
++| 16-1-6 | 5회마다 + 이동 제한 시 평면 방향 이동 유지 |
++| 16-1-7 | 5회마다 + 병렬 구조 |
++| 16-1-8 | 3회마다 + 마지막 반복 뒤 + 병렬 구조 |
++| 16-3 | 16과 같은 시점 + 이동 제한 시 평면 방향 이동 유지 |
+ 
+ 14번은 원본의 계산 단계를 직접 실행하는 대조군이다.
+ 
+ 
+ 배치 실행에는 `--physics-sequence=15 --sequence-start=191`처럼 전달한다. 실행 설정은 세션의 run_config.json에 저장되며 replay.py로 재현할 수 있다. 두 설정이 없는 과거 기록은 원본 방식으로 재생한다.
++
++16-1 이후의 항목은 `--physics-sequence=16-2`, `--physics-sequence=16-1-7`처럼 이름으로 전달한다. 내부 번호는 `src/mesh/FaceContactSchedule.h`의 표에 있다 (16-1=17, 16-2=18, 16-1-1~16-1-8=19~26, 16-3=27). 2026-12-04에 추가한 16-2, 16-3, 16-1-1~8은 물리 전용 실행 파일(`experiments/2026-12-04/claude`)로만 검증했고 GUI 빌드와 실행은 확인하지 않았다.

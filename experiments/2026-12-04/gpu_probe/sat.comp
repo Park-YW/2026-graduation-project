@@ -1,0 +1,34 @@
+#version 430
+layout(local_size_x=128) in;
+layout(std430,binding=0) readonly buffer Inputs { float data[]; };
+layout(std430,binding=1) writeonly buffer Outputs { float result[]; };
+uniform uint count;
+vec3 a[3],b[3],o[3];vec3 on;
+float best;vec4 plane;
+float lo(vec3 p[3],vec3 n){return min(dot(p[0],n),min(dot(p[1],n),dot(p[2],n)));}
+float hi(vec3 p[3],vec3 n){return max(dot(p[0],n),max(dot(p[1],n),dot(p[2],n)));}
+bool testAxis(vec3 dir){
+ float len=length(dir);if(len<1e-12)return false;vec3 n=dir/len;
+ for(int side=0;side<2;side++,n=-n){
+  float level=hi(o,n), gap=lo(a,n)-level;
+  if(gap>=0.00020*0.99 && lo(b,n)-level>=0.00020*0.99)return true;
+  if(gap>best){best=gap;plane=vec4(n,level);}
+ }
+ return false;
+}
+bool needsContact(){
+ best=-3.402823466e38;plane=vec4(0);
+ if(testAxis(on))return false;
+ vec3 ea[3],eb[3];for(int k=0;k<3;k++){ea[k]=a[(k+1)%3]-a[k];eb[k]=o[(k+1)%3]-o[k];}
+ if(testAxis(cross(ea[0],ea[1])))return false;
+ for(int i=0;i<3;i++)for(int j=0;j<3;j++)if(testAxis(cross(ea[i],eb[j])))return false;
+ if(best<0)plane=vec4(on,hi(o,on));
+ return true;
+}
+vec3 read3(uint q){return vec3(data[q],data[q+1],data[q+2]);}
+void main(){
+ uint id=gl_GlobalInvocationID.x;if(id>=count)return;uint base=id*45;
+ for(uint k=0;k<3;k++){a[k]=read3(base+k*4);b[k]=read3(base+12+k*4);o[k]=read3(base+24+k*4);}
+ on=read3(base+36);bool needed=needsContact();
+ result[id*5]=needed?1.0:0.0;for(uint k=0;k<4;k++)result[id*5+1+k]=needed?plane[k]:0.0;
+}
