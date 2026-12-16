@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <chrono>
 #include <cstdlib>
+#include <omp.h>
 #include <cnpy/cnpy.h>
 #include <algorithm>
 
@@ -149,6 +150,7 @@ bool loadTexture1D(const std::string &file, GL::Texture1D &tex1D,
 }
 
 void MainApplication::reset_simulation() {
+  _fpsRecorder.close(); _fpsError.clear(); ++_fpsGeneration;
   _yarnMappers.clear();
   _yarnDrawable.clear();
   _meshdrawables.clear();
@@ -216,6 +218,7 @@ MainApplication::MainApplication(const Arguments &arguments)
     else if (a == "--hidden") hidden = true;
     else if (a == "--debug") _batchMode = true;
     else if (key == "--outputdir") { _outputDir = val; outputSpecified = true; }
+    else if (key == "--fps-outputdir") { if(val.empty())throw std::runtime_error("Empty FPS output directory"); _fpsOutputDir=val; }
     else if (key == "--sequence-start") _sequenceStart = std::stoi(val);
     else if (key == "--physics-sequence") _physicsSequence = physicsSequenceFromName(val);
     else if (key == "--iterations") _debugIterations = std::stoi(val);
@@ -416,6 +419,24 @@ MainApplication::MainApplication(const Arguments &arguments)
 }
 
 void MainApplication::drawEvent() {
+  const auto frameBegin=FpsRecorder::Clock::now();
+  const auto fpsGeneration=_fpsGeneration;
+  const bool sampleCapture=_autoCapture;
+  double updateMs=0;
+  const bool advancing=!_paused || _single_step;
+  if(!advancing) {
+    _fpsRecorder.idle();
+    try{_fpsRecorder.flush();}catch(const std::exception& e){_fpsError=e.what();_fpsRecorder.close();}
+  }
+  else if(!_fpsRecorder.active() && _fpsError.empty())startFpsRecording();
+  auto finishFps=[&](bool rendered,bool changed) {
+    if(!changed || fpsGeneration!=_fpsGeneration)return;
+    try {
+      _fpsRecorder.record(_frame,frameBegin,FpsRecorder::Clock::now(),updateMs,rendered,sampleCapture,_min_loop_ms,
+                          _physicsSequence!=0 && _frame>=_sequenceStart);
+      if(_paused || _batchMode)_fpsRecorder.flush();
+    } catch(const std::exception& e) { _fpsError=e.what();_fpsRecorder.close();std::cerr<<"FPS: "<<_fpsError<<std::endl; }
+  };
   _profiler.beginFrame();
   if (_showCollision && !_collisionReady) prepareCollisionOverlay();
   if (_showCollision && _showYarnCollision && _yarnCollisionFrame != _frame) updateYarnCollisionOverlay();
@@ -432,6 +453,7 @@ void MainApplication::drawEvent() {
   // update simulation
   bool simChanged = false;
   if (!_paused || _single_step) {  // SIM
+    const auto updateBegin=FpsRecorder::Clock::now();
 
     for (size_t i = 0; i < _yarnMappers.size(); ++i) {
       auto ym = _yarnMappers[i];
@@ -452,6 +474,7 @@ void MainApplication::drawEvent() {
       _meshdrawables[i].updateIndexCount(mesh.F.getGPUSize() * 3);
     }
 
+    updateMs=FpsRecorder::ms(FpsRecorder::Clock::now()-updateBegin);
     _single_step = false;
     simChanged   = true;
 
@@ -471,9 +494,9 @@ void MainApplication::drawEvent() {
     const bool regularFrame = _captureFrames.empty() && (_frame % _saveEvery == 0);
     if (_autoCapture && (explicitFrame || regularFrame || runFinished || batchFinished)) saveDebugSnapshot();
     if (runFinished) { _paused = true; _runUntil = -1; }
-    if (batchFinished) { _profiler.endFrame(); exit(); return; }
+    if (batchFinished && _hiddenDebug) { finishFps(false,simChanged);_fpsRecorder.close();_profiler.endFrame(); exit(); return; }
   }
-  if (_hiddenDebug) { _profiler.endFrame(); redraw(); return; }
+  if (_hiddenDebug) { finishFps(false,simChanged);_profiler.endFrame(); redraw(); return; }
   const bool camChanged = _arcball->updateTransformation();
 
   GL::defaultFramebuffer.clear(GL::FramebufferClear::Color |
@@ -653,8 +676,27 @@ void MainApplication::drawEvent() {
   swapBuffers();
 
   _profiler.endFrame();
-
+  finishFps(true,simChanged);
+  if(_batchMode && _frame>=_debugFrames){_fpsRecorder.close();exit();return;}
   redraw();
+}
+
+void MainApplication::startFpsRecording() {
+  try {
+    const auto* mode=faceContactMode(_physicsSequence);
+    std::ostringstream config;config.imbue(std::locale::classic());
+    config<<std::setprecision(9)<<"{\"schema_version\":1,\"scene\":"<<_selectedScene
+      <<",\"physics_sequence\":"<<_physicsSequence<<",\"mode\":\""<<(mode?mode->name:std::to_string(_physicsSequence))
+      <<"\",\"sequence_start\":"<<_sequenceStart<<",\"force\":"<<_debugForce
+      <<",\"dt\":"<<_debugDt<<",\"friction\":"<<_debugFriction<<",\"iterations\":"<<_debugIterations
+      <<",\"hidden\":"<<(_hiddenDebug?"true":"false")<<",\"loop_limit_ms\":"<<_min_loop_ms
+      <<",\"cpu_max_threads\":"<<omp_get_max_threads()<<",\"render_yarns\":"<<(_render_yarns?"true":"false")
+      <<",\"render_mesh\":"<<(_render_mesh?"true":"false")<<",\"auto_capture_at_start\":"<<(_autoCapture?"true":"false")
+      <<",\"fps_definition\":\"simulation completion intervals including render/capture/pacing; first after start or pause is empty\""
+      <<",\"update_ms_definition\":\"YarnMapper step and mesh update; not physics-only; GPU completion not forced\"}";
+    _fpsRecorder.start(_fpsOutputDir,config.str());
+    std::cout<<"FPS_LOG "<<_fpsRecorder.path()<<std::endl;
+  }catch(const std::exception& e){_fpsError=e.what();std::cerr<<"FPS: "<<_fpsError<<std::endl;}
 }
 
 void MainApplication::viewportEvent(ViewportEvent &event) {
@@ -1557,6 +1599,10 @@ void MainApplication::drawDebugWorkbench() {
   ImGui::Begin(u8"디버깅 작업실 (Debug Workbench)");
   ImGui::PushItemWidth(190.0f);
   ImGui::Text(u8"%s   프레임 %d", _paused ? u8"정지됨" : u8"실행 중", _frame);
+  if(_fpsRecorder.meanFps()>0)ImGui::Text(u8"FPS: %.1f (최근 최대 60구간)",_fpsRecorder.meanFps());
+  else ImGui::TextUnformatted(u8"FPS: -- (실행 중인 연속 프레임에서 측정)");
+  ImGui::TextWrapped(u8"FPS 자동 기록: %s",_fpsRecorder.active()?_fpsRecorder.path().c_str():u8"다음 실행부터 새 파일에 기록");
+  if(!_fpsError.empty())ImGui::TextWrapped(u8"FPS 저장 오류: %s",_fpsError.c_str());
   if(ImGui::Button(_paused ? u8"계속 (Resume) [P]" : u8"정지 (Pause) [P]")) {
     _paused = !_paused; _runUntil = -1;
   }
@@ -1606,6 +1652,7 @@ void MainApplication::drawDebugWorkbench() {
     u8"17   삼각형 접촉: 5회마다 + CPU 병렬 처리 + 평면 방향 이동 유지",
     u8"17-1   17 + 정점별 밀어내기 최대 10 mm"
   };
+  static_assert(sizeof(sequences)/sizeof(sequences[0]) == kLastPhysicsSequence + 1, "one label per physics sequence");
   ImGui::Text(u8"현재 물리 시퀀스  %s", sequences[_physicsSequence]);
   ImGui::SetNextItemWidth(365);
   ImGui::Combo(u8"물리 시퀀스", &_draftSequenceIndex, sequences, IM_ARRAYSIZE(sequences));
@@ -1653,7 +1700,6 @@ void MainApplication::drawDebugWorkbench() {
       ImGui::TextColored(ImVec4(1.0f,0.85f,0.0f,1.0f),u8"노랑: 실 중심선이 접촉 여유 영역에 있음");
       ImGui::TextColored(ImVec4(0.05f,0.8f,0.25f,1.0f),u8"초록: 경계 바깥 / 회색: 판정 범위 밖");
       ImGui::Text(u8"현재 %d프레임: 내부 %zu / 여유 영역 %zu / 판정 불가 %zu",
-  static_assert(sizeof(sequences)/sizeof(sequences[0]) == kLastPhysicsSequence + 1, "one label per physics sequence");
           _yarnCollisionFrame,_yarnCollisionInside,_yarnCollisionContact,_yarnCollisionUnknown);
       ImGui::TextWrapped(u8"실 반지름과 실끼리의 충돌은 포함하지 않습니다. 표시 중에는 거리 계산으로 속도가 느려질 수 있습니다.");
     }

@@ -46,6 +46,7 @@
 #include "render/shaders/SsaoShader.h"
 #include "render/shaders/YarnShader.h"
 #include "utils/debug_includes.h"
+#include "utils/FpsRecorder.h"
 #include "yarns/YarnMapper.h"
 
 namespace Magnum {
@@ -61,6 +62,10 @@ class MainApplication : public Platform::Application {
 
  private:
   void drawEvent() override;
+  void startFpsRecording();
+  FpsRecorder _fpsRecorder;
+  std::string _fpsOutputDir = "fps_logs", _fpsError;
+  unsigned _fpsGeneration = 0;
   void saveDebugSnapshot();
   void drawDebugWorkbench();
   void prepareCollisionOverlay();
