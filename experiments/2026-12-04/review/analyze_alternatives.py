@@ -2,7 +2,7 @@ from pathlib import Path
 import numpy as np,json,csv,html,base64,gzip,shutil
 import matplotlib;matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-R=Path('F:/GIT - Graduation Project/2026-graduation-project');O=R/'experiments/2026-12-04/review';A=O/'alternatives';U=Path('D:/경희대/4-2/독립심화학습/12월 4일');D=R/'MADYPG/collision_evidence_20261113'
+R=Path(__file__).resolve().parents[3];O=R/'experiments/2026-12-04/review';A=O/'alternatives';U=Path(__file__).resolve().parents[3]/'research-output/12월 4일';U.mkdir(parents=True, exist_ok=True);D=R/'MADYPG/collision_evidence_20261113'
 CF=np.load(D/'snapshot_000001/mesh_faces.npy').reshape(-1,3).astype(int);X0=np.load(D/'snapshot_000001/mesh_position.npy').reshape(-1,3);mass=np.load(D/'snapshot_000001/particle_mass.npy').ravel();dynamic=mass>0
 edges=np.unique(np.sort(np.concatenate([CF[:,[0,1]],CF[:,[1,2]],CF[:,[2,0]]]),axis=1),axis=0);rest=np.linalg.norm(X0[edges[:,0]]-X0[edges[:,1]],axis=1);assert rest.min()>1e-9
 modes=['16-1','16-1-1','16-1-2','16-1-3','16-1-4','16-1-5','16-1-6','16-1-7','16-1-8','16','16-3'];desc={'16-1':'5회 주기','16-1-1':'3회 주기 (24에서 끝)','16-1-2':'2회 주기 (24에서 끝)','16-1-3':'3회 주기 + 25 뒤','16-1-4':'2회 주기 + 25 뒤','16-1-5':'25 뒤 1회','16-1-6':'5회 + 접선 이동 유지','16-1-7':'5회 + CPU 병렬 구조','16-1-8':'3회 + 25 뒤 + CPU 병렬 구조','16':'예측 뒤 + 매회','16-3':'예측 뒤 + 매회 + 접선 유지','original':'원본'}

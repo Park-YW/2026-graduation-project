@@ -3,7 +3,7 @@ import numpy as np, json, io, base64, contextlib, html, os, hashlib
 import matplotlib;matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 P=Path(__file__).resolve().parent;R=P.parents[2]
-O=Path('D:/경희대/4-2/독립심화학습/현재 연구/05_걸림대안/12.10_16_초기걸림');O.mkdir(parents=True,exist_ok=True)
+O=Path(__file__).resolve().parents[3]/'research-output/현재 연구/05_걸림대안/12.10_16_초기걸림';O.mkdir(parents=True, exist_ok=True)
 D=R/'MADYPG/collision_evidence_20261113';A=R/'experiments/2026-12-04/review/alternatives'
 summary=json.loads((P/'comparison.json').read_text());modes=[r['mode'] for r in summary]
 bundle={};sources=[]
@@ -43,7 +43,7 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 plt.rcParams.update({'font.family':'Malgun Gothic','axes.unicode_minus':False,'figure.dpi':110})
 ROOT = Path.cwd()
 if not (ROOT/'좌표자료.npz').exists():
-    ROOT = Path('D:/경희대/4-2/독립심화학습/현재 연구/05_걸림대안/12.10_16_초기걸림')
+    raise FileNotFoundError("좌표자료.npz가 있는 폴더에서 노트북을 실행하세요.")
 data = np.load(ROOT/'좌표자료.npz')
 X = data['16'].astype(float)
 F = data['faces'].astype(int)

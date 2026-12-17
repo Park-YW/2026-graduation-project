@@ -2,8 +2,8 @@ from pathlib import Path
 import shutil,json
 r=Path(__file__).parent
 p=r/'package'
-d=Path(r'D:\경희대\4-2\독립심화학습\11월 26일\500프레임_비교')
-d.mkdir(exist_ok=True)
+d=Path(__file__).resolve().parents[3]/'research-output/11월 26일/500프레임_비교'
+d.mkdir(parents=True,exist_ok=True)
 for f in p.iterdir():
     if f.is_file() and f.name not in ['data.zip','data.sha256']:shutil.copy2(f,d/f.name)
 shutil.copytree(p/'figures',d/'figures',dirs_exist_ok=True)

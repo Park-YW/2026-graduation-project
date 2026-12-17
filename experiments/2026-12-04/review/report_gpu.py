@@ -1,6 +1,6 @@
 from pathlib import Path
 import json,statistics,csv,numpy as np,html
-R=Path('F:/GIT - Graduation Project/2026-graduation-project');O=R/'experiments/2026-12-04/review';U=Path('D:/경희대/4-2/독립심화학습/12월 4일')
+R=Path(__file__).resolve().parents[3];O=R/'experiments/2026-12-04/review';U=Path(__file__).resolve().parents[3]/'research-output/12월 4일';U.mkdir(parents=True, exist_ok=True)
 raw=json.loads((O/'performance/timings.json').read_text());valid=[x for x in raw if x['trial']>=1]
 assert len(valid)==8,'Wait for both uncontended trials'
 a=np.load(O/'results/cpu_parallel/positions.npy');b=np.load(O/'results/gpu_strict/positions.npy');assert np.array_equal(a,b)

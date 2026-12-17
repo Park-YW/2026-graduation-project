@@ -47,7 +47,7 @@ md('''## 1. 선택: 실제 C++ 물리 계산부터 다시 실행
 - 빌드: Git 폴더에서 `cmake --build experiments/2026-11-26/build --config Release --target frame500_compare --parallel 4`
 ''')
 code(r'''RUN_ENGINE=False
-REPO=Path(os.environ.get('MADYPG_REPO', r'F:\GIT - Graduation Project\2026-graduation-project'))
+REPO=Path(os.environ.get('MADYPG_REPO') or next((p for p in (Path.cwd(), *Path.cwd().parents) if (p/'MADYPG/src').is_dir()), Path.cwd()))
 if RUN_ENGINE:
     exe=REPO/'experiments/2026-11-26/build/Release/frame500_compare.exe'
     assert exe.exists(), '먼저 README의 빌드 절차를 실행하세요.'

@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,concurrent.futures,json,time
-r=Path('F:/GIT - Graduation Project/2026-graduation-project');out=r/'experiments/2026-12-04/review/alternatives';out.mkdir(exist_ok=True)
+r=Path(__file__).resolve().parents[3];out=r/'experiments/2026-12-04/review/alternatives';out.mkdir(exist_ok=True)
 modes=['16-1','16-1-1','16-1-2','16-1-3','16-1-4','16-1-5','16-1-6','16-1-7','16-1-8','16','16-3'];jobs=[(fork,mode) for fork in [0,342] for mode in modes]+[(0,'original')];done=[]
 def run(job):
  fork,mode=job;name=f'start{fork+1}_{mode}';d=out/name

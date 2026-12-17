@@ -17,3 +17,11 @@ experiments/**/results/
 
 experiments/**/analysis/
 experiments/**/analysis_stdout.json
+
+# Local reports, simulation telemetry and replay dumps
+/research-output/
+/MADYPG/fps_logs/
+/experiments/2026-12-*/**/snapshot_*/
+/experiments/2026-12-*/**/*.exe
+/experiments/2026-12-*/**/*.npy
+!/experiments/2026-12-*/**/checkpoint/*.npy

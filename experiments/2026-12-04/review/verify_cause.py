@@ -3,7 +3,7 @@ import numpy as np,json,csv,html
 import matplotlib;matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-R=Path('F:/GIT - Graduation Project/2026-graduation-project');O=R/'experiments/2026-12-04/review';D=R/'MADYPG/collision_evidence_20261113';U=Path('D:/경희대/4-2/독립심화학습/12월 4일')
+R=Path(__file__).resolve().parents[3];O=R/'experiments/2026-12-04/review';D=R/'MADYPG/collision_evidence_20261113';U=Path(__file__).resolve().parents[3]/'research-output/12월 4일';U.mkdir(parents=True, exist_ok=True)
 CF=np.load(D/'snapshot_000001/mesh_faces.npy').reshape(-1,3).astype(int);FV=np.load(D/'obstacle_vertices.npy').reshape(-1,3).astype(float);FF=np.load(D/'obstacle_faces.npy').reshape(-1,3).astype(int);FT=FV[FF];LO=FT.min(1);HI=FT.max(1)
 def plane_segment(p,q,t):
  # Independent formulation: intersect supporting plane, then solve Gram system for barycentric coordinates.

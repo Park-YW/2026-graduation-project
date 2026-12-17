@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,csv,json,statistics,time
-r=Path('F:/GIT - Graduation Project/2026-graduation-project');out=r/'experiments/2026-12-04/review/performance';out.mkdir(exist_ok=True)
+r=Path(__file__).resolve().parents[3];out=r/'experiments/2026-12-04/review/performance';out.mkdir(exist_ok=True)
 cases=[('16_cpu1',['prod=16','threads=1']),('parallel_cpu1',['prod=16-2','threads=1']),('parallel_cpu4',['prod=16-2','threads=4']),('16-2_gpu',['prod=16-2','gpu=1','threads=1'])];results=[]
 for trial in range(3):
  for name,args in cases[trial:]+cases[:trial]:

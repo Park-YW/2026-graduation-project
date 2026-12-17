@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 P=Path(__file__).resolve().parent;R=P.parents[2]
-out=Path('D:/경희대/4-2/독립심화학습/현재 연구/05_걸림대안/12.10_16-1_초기걸림')
+out=Path(__file__).resolve().parents[3]/'research-output/현재 연구/05_걸림대안/12.10_16-1_초기걸림';out.mkdir(parents=True, exist_ok=True)
 data=json.loads((P/'results.json').read_text())
 fig,axs=plt.subplots(2,2,figsize=(12,7),constrained_layout=True)
 for j,(base,new,title) in enumerate([(R/'experiments/2026-12-04/review/alternatives/start1_16-1',P/'new_f3','Force 3'),(P/'base_actual',P/'new_actual','Force 3.01099992')]):

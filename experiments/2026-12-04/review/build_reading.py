@@ -1,8 +1,8 @@
 from pathlib import Path
 import html,re,json,hashlib,shutil
-ROOT=Path('F:/GIT - Graduation Project/2026-graduation-project'); SRC=ROOT/'MADYPG/src'
+ROOT=Path(__file__).resolve().parents[3]; SRC=ROOT/'MADYPG/src'
 OUT=ROOT/'docs/2026-12-04/code-guide-v2';(OUT/'source').mkdir(parents=True,exist_ok=True)
-USER=Path('D:/경희대/4-2/독립심화학습/12월 4일')
+USER=Path(__file__).resolve().parents[3]/'research-output/12월 4일';USER.mkdir(parents=True, exist_ok=True)
 CSS='body{font:17px/1.9 "Malgun Gothic",sans-serif;color:#111;background:white;max-width:1050px;margin:40px auto;padding:25px}h1{font-size:30px}h2{margin-top:60px;border-bottom:1px solid #aaa}h3{margin-top:32px}pre{background:#f3f3f3;padding:18px;overflow:auto;font:14px/1.7 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:9px;text-align:left}a{color:#17497b}details{border:1px solid #ddd;padding:12px;margin:12px 0}summary{cursor:pointer}nav{border:1px solid #aaa;padding:20px}code{font-family:Consolas,monospace}.line:target{background:#ffe9a8}small{color:#555}'
 esc=html.escape
 roles={
@@ -69,7 +69,7 @@ for p in files:
  catalog+=f'<details><summary>{esc(rel)} — {len(lines)}줄</summary><p>{role}</p><p><a href="source/{name}">현재 원문 전체 보기</a></p>'+'<br>'.join(f'<a href="source/{name}#L{i}">{i}: {esc(s[:170])}</a>' for i,s in funcs[:50])+'</details>'
  manifest.append({'path':rel,'lines':len(lines),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
 # Preserve Claude wording where supported; explicitly correct claims that exceed evidence.
-t=Path('D:/경희대/4-2/독립심화학습/클로드 파일/2_코드_설명.md').read_text(encoding='utf8')
+t=(ROOT/'research-output/2_코드_설명.md').read_text(encoding='utf8')
 t=t.replace('12월 4일 작업에서는 GUI를 빌드하지 못했다. 물리 전용 실행 파일로만 확인했다.','Claude 최초 작업에서는 GUI를 빌드하지 못했다. 후속 작업에서 Windows GUI 빌드와 실제 GPU 숨김 실행을 확인했다. 4번 검증 보고서를 함께 읽는다.')
 t=t.replace('줄 번호는 11월 26일 커밋(`eef547b`) 기준이다. 12월 4일에 추가한 부분은 10장에 따로 적었다.','아래 기존 설명의 줄 번호는 제거했다. 현재 줄 번호는 마지막의 원문 탐색기에서 확인한다. 12월 4일 추가 구조는 10장에 설명한다.')
 t=t.replace('142줄','현재 확장된 파일').replace('6줄짜리 파일','설정 표');t=re.sub(r'\s*\(?\d+줄\)?','',t)

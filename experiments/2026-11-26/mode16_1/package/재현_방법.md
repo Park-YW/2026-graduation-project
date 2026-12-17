@@ -12,7 +12,7 @@
 저장소 루트에서 Release 빌드 후 실행합니다.
 
 ```powershell
-& 'C:/Program Files/CMake/bin/cmake.exe' --build experiments/2026-11-26/build --config Release --target mode16_1_benchmark
+cmake --build experiments/2026-11-26/build --config Release --target mode16_1_benchmark
 & experiments/2026-11-26/build/Release/mode16_1_benchmark.exe MADYPG/collision_evidence_20261113 experiments/2026-11-26/mode16_1/results 342 201
 & experiments/2026-11-26/frame500/.venv/Scripts/python.exe experiments/2026-11-26/mode16_1/analyze.py
 ```

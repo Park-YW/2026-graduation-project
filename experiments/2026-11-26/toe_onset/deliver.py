@@ -5,7 +5,7 @@ html='''<!doctype html><html lang="ko"><meta charset="utf-8"><title>발끝 관�
 (P/'결과_요약.html').write_text(html,encoding='utf8')
 manifest={f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in P.iterdir() if f.is_file() and f.name!='manifest.json'}
 (P/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf8')
-d=Path(r'D:\경희대\4-2\독립심화학습\11월 26일\발끝_관통시작_비교');d.mkdir(exist_ok=True)
+d=Path(__file__).resolve().parents[3]/'research-output/11월 26일/발끝_관통시작_비교';d.mkdir(parents=True,exist_ok=True)
 shutil.copytree(P,d,dirs_exist_ok=True)
 assert all(hashlib.sha256((d/n).read_bytes()).hexdigest()==h for n,h in manifest.items())
 print('Copied and verified',len(manifest),'files to',d)

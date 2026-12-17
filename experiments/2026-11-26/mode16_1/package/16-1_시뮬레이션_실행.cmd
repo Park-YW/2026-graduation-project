@@ -1,3 +1,6 @@
-@echo off
-cd /d "F:\GIT - Graduation Project\2026-graduation-project\MADYPG"
-call run_face_contact_16_1.cmd
+@echo off
+pushd "%~dp0..\..\..\..\MADYPG" || exit /b 1
+call run_face_contact_16_1.cmd
+set "result=%errorlevel%"
+popd
+exit /b %result%

@@ -27,3 +27,9 @@ Georg Sperl, Rahul Narain, Chris Wojtan의 [*Mechanics-Aware Deformation of Yarn
 - [초기 CPU 실험](experiments/2026-11-26/README_KO.txt) · [분석 보고서](docs/2026-11-26/먼저_읽기.html) · [실행 조건](docs/2026-11-26/실험결과/raw/run_metadata.json) · [이식 검증 요약](docs/2026-11-26/import_summary.json)
 - [면 충돌 재현 방법](experiments/2026-12-04/review/README_KO.txt) · [코드 해설](docs/2026-12-04/code-guide-v2/index.html) · [FPS 사용법](docs/2026-12-10/FPS_사용법.html)
 - HTML은 저장소를 내려받아 브라우저에서 열 수 있습니다. 물리 스텝 시간과 렌더링을 포함하는 FPS는 측정 범위가 다릅니다. 빌드 산출물, 자동 로그 및 대용량 프레임 덤프는 별도로 관리합니다.
+
+### 실험 경로
+
+문서와 보관된 실행 기록의 상대 경로는 저장소 루트를 기준으로 합니다. 500프레임 비교 노트북을 저장소 밖에서 실행할 때는 환경 변수 MADYPG_REPO로 저장소 위치를 지정할 수 있습니다.
+
+별도 배포용 보고서와 노트북은 research-output/ 아래에 생성됩니다. 과거 코드 해설을 다시 생성하는 build_reading.py에는 외부 원고 research-output/2_코드_설명.md가 필요합니다. 이미 생성된 해설은 원고 없이 열람할 수 있습니다. 일부 분석은 해당 실험을 먼저 실행해 로컬 결과를 생성해야 합니다.

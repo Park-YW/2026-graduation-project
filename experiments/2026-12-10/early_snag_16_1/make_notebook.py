@@ -3,7 +3,7 @@ import numpy as np,json,io,base64,contextlib,html,os
 import matplotlib;matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 P=Path(__file__).resolve().parent;R=P.parents[2];D=R/'MADYPG/collision_evidence_20261113'
-O=Path('D:/경희대/4-2/독립심화학습/현재 연구/05_걸림대안/12.10_16-1_초기걸림');O.mkdir(parents=True,exist_ok=True)
+O=Path(__file__).resolve().parents[3]/'research-output/현재 연구/05_걸림대안/12.10_16-1_초기걸림';O.mkdir(parents=True, exist_ok=True)
 base=np.load(R/'experiments/2026-12-04/review/alternatives/start1_16-1/positions.npy')[:251]
 manual=np.concatenate([base[:1],np.stack([np.load(P/'manual'/f'position_{i}.npy') for i in range(1,251)])])
 release=np.concatenate([base[:1],np.stack([np.load(P/'release1622'/f'position_{i}.npy') for i in range(1,101)])])
@@ -33,7 +33,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 plt.rcParams.update({'font.family':'Malgun Gothic','axes.unicode_minus':False,'figure.dpi':110})
 ROOT=Path.cwd()
-if not (ROOT/'좌표자료.npz').exists():ROOT=Path('D:/경희대/4-2/독립심화학습/현재 연구/05_걸림대안/12.10_16-1_초기걸림')
+if not (ROOT/'좌표자료.npz').exists():raise FileNotFoundError("좌표자료.npz가 있는 폴더에서 노트북을 실행하세요.")
 d=np.load(ROOT/'좌표자료.npz');X=d['base'].astype(float);M=d['manual'].astype(float);Q=d['release'].astype(float);F=d['faces'].astype(int)
 checks=json.loads((ROOT/'verification.json').read_text());intervals=json.loads((ROOT/'intervals.json').read_text())
 trace=pd.read_csv(ROOT/'vertex_trace.csv');events=pd.read_csv(ROOT/'clip_events.csv');stages=pd.read_csv(ROOT/'stages.csv')

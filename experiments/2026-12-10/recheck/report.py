@@ -1,6 +1,6 @@
 from pathlib import Path
 import json,statistics,html,hashlib
-r=Path(__file__).resolve().parents[3];out=Path(__file__).parent/'results';u=Path('D:/경희대/4-2/독립심화학습/현재 연구')
+r=Path(__file__).resolve().parents[3];out=Path(__file__).parent/'results';u=Path(__file__).resolve().parents[3]/'research-output/현재 연구';u.mkdir(parents=True, exist_ok=True)
 checks=json.loads((out/'start1_checks.json').read_text());coords=json.loads((out/'previous_positions_check.json').read_text());perf=json.loads((out/'gather_summary.json').read_text())
 def avg(start,backend,key):return statistics.mean(x[key] for x in perf if x['start']==start and x['backend']==backend)
 def table(head,rows):return '<table><tr>'+''.join('<th>'+html.escape(str(x))+'</th>' for x in head)+'</tr>'+''.join('<tr>'+''.join('<td>'+html.escape(str(x))+'</td>' for x in row)+'</tr>' for row in rows)+'</table>'
@@ -33,9 +33,10 @@ body+='''<p>모으기 시간은 초기 준비를 포함한 전체21스텝 누적
 style='<style>body{font:17px/1.8 "Malgun Gothic",sans-serif;max-width:1100px;margin:40px auto;padding:20px;color:#111}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:9px;text-align:left}h2{margin-top:36px}pre{background:#f3f3f3;padding:18px}</style>'
 page='<!doctype html><html lang="ko"><meta charset="utf-8">'+style+body+'</html>'
 name='처음부터_재검수와_GPU공유비용.html'
+(u/'06_설정과변인통제').mkdir(exist_ok=True)
 (u/'06_설정과변인통제'/name).write_text(page,encoding='utf-8');(r/'docs/2026-12-10'/name).write_text(page,encoding='utf-8')
-p=u/'00_현재상황.html';s=p.read_text(encoding='utf-8');label='처음부터 재검수·수동 실행·GPU 정보 공유 비용'
-if label not in s:s=s.replace('<h2>12월 10일 추가 확인</h2>','<h2>12월 10일 추가 확인</h2><p><a href="06_설정과변인통제/'+name+'">'+label+'</a></p>');p.write_text(s,encoding='utf-8')
+p=u/'00_현재상황.html';s=p.read_text(encoding='utf-8') if p.exists() else '';label='처음부터 재검수·수동 실행·GPU 정보 공유 비용'
+if s and label not in s:s=s.replace('<h2>12월 10일 추가 확인</h2>','<h2>12월 10일 추가 확인</h2><p><a href="06_설정과변인통제/'+name+'">'+label+'</a></p>');p.write_text(s,encoding='utf-8')
 manifest=json.loads((r/'experiments/2026-12-10/results/validated_manifest.json').read_text());same={k:hashlib.sha256((r/k).read_bytes()).hexdigest()==v for k,v in manifest.items()}
 (out/'production_unchanged.json').write_text(json.dumps(same,indent=2));assert all(same.values())
 print('Report saved; production source and binary hashes unchanged')

@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,statistics,html,csv,hashlib
 r=Path(__file__).resolve().parents[2];out=r/'experiments/2026-12-10/results'
-u=Path('D:/경희대/4-2/독립심화학습/현재 연구');docs=r/'docs/2026-12-10';docs.mkdir(parents=True,exist_ok=True)
+u=Path(__file__).resolve().parents[2]/'research-output/현재 연구';u.mkdir(parents=True, exist_ok=True);docs=r/'docs/2026-12-10';docs.mkdir(parents=True,exist_ok=True)
 style='''<style>body{font:17px/1.8 'Malgun Gothic',sans-serif;color:#111;max-width:1150px;margin:35px auto;padding:25px}table{border-collapse:collapse;width:100%;margin:20px 0}th,td{border:1px solid #bbb;padding:9px;text-align:left}h2{margin-top:36px}code{font-family:Consolas,monospace}a{color:#165b91}</style>'''
 def table(head,rows):return '<table><tr>'+''.join('<th>'+html.escape(str(x))+'</th>' for x in head)+'</tr>'+''.join('<tr>'+''.join('<td>'+html.escape(str(x))+'</td>' for x in row)+'</tr>' for row in rows)+'</table>'
 def save(folder,name,body):
@@ -44,7 +44,7 @@ save('04_GPU','2026-12-10_GPU_병목측정.html',body)
 
 body='''<h1>FPS 표시와 실행별 자동 저장</h1><p>2026-12-10 · 기존 mesh2yarns / mesh2yarns_debug / mesh2yarns_projection 실행 파일에 반영했다.</p>
 <h2>사용 방법</h2><ol><li>기존 바로가기로 시뮬레이션을 실행한다.</li><li>작업실 상단에서 FPS와 CSV 저장 경로를 확인한다.</li><li>새로 시작하려면 ‘같은 설정으로 초기화’ 또는 ‘설정 적용 + 초기화’를 누르고 실행한다. 매번 새 파일이 만들어진다.</li></ol><p>일시정지 후 계속, 한 프레임 실행, N프레임 실행은 같은 실험이므로 같은 파일에 이어 쓴다. 초기화만 하고 실행하지 않으면 빈 실행 기록은 만들지 않는다.</p>
-<h2>저장 위치</h2><p>기본은 실행 작업 폴더의 <code>fps_logs/run_고유번호/</code>다. 제공된 바로가기는 MADYPG 폴더에서 실행하므로 <code>F:/GIT - Graduation Project/2026-graduation-project/MADYPG/fps_logs</code>에 저장된다. 프로그램에서 표시하는 경로가 실제 경로다.</p><p><code>fps.csv</code>에는 프레임마다 한 행, <code>config.json</code>에는 모드·시작 프레임·힘·dt·마찰·반복·스레드 수·초기 렌더링 설정이 들어간다. 경로를 바꾸려면 <code>--fps-outputdir=경로</code>를 사용한다.</p>
+<h2>저장 위치</h2><p>기본은 실행 작업 폴더의 <code>fps_logs/run_고유번호/</code>다. 제공된 바로가기는 MADYPG 폴더에서 실행하므로 <code>./MADYPG/fps_logs</code>에 저장된다. 프로그램에서 표시하는 경로가 실제 경로다.</p><p><code>fps.csv</code>에는 프레임마다 한 행, <code>config.json</code>에는 모드·시작 프레임·힘·dt·마찰·반복·스레드 수·초기 렌더링 설정이 들어간다. 경로를 바꾸려면 <code>--fps-outputdir=경로</code>를 사용한다.</p>
 <h2>숫자의 뜻</h2>'''+table(['열','의미'],[
 ('simulation_frame','표시된 시뮬레이션 프레임'),('interval_ms / fps','연속된 시뮬레이션 프레임 완료 사이 시간 / 그 역수'),('fps_mean_60','최근 최대60구간의 총 프레임 수 ÷ 총 시간. 개별FPS의 산술평균이 아님'),('frame_work_ms','현재 drawEvent 시작부터 완료까지. 루프 대기는 제외'),('update_ms','YarnMapper 갱신·메시 갱신 시간. 물리 계산만의 시간이 아님'),('rendered','화면 렌더링 경로면1, 숨김 실행이면0'),('auto_capture / loop_limit_ms','자동 상태 저장 설정 / 최소 루프 간격'),('contact_active','현재 프레임이 선택한 비원본 시퀀스 적용 구간인지 여부'),('run_elapsed_s','파일 시작 후 벽시계 시간. 일시정지 포함')])
 body+='''<p>FPS는 렌더링·상태 저장·루프 대기를 포함한 실행 처리량이다. GPU 작업만을 측정한 시간이 아니다. 기본16ms 루프 제한 때문에 가벼운 장면은 약62.5FPS 부근에서 제한될 수 있다. 정확한 속도 비교에는 해상도·렌더링·자동 저장·루프 제한·스레드 수·시작 프레임을 같게 유지해야 한다. 실행 중 렌더링 설정 변경은 별도 실험으로 다시 시작하는 것이 좋다.</p>
@@ -53,8 +53,8 @@ body+='''<p>FPS는 렌더링·상태 저장·루프 대기를 포함한 실행 �
 <h2>검증한 범위</h2><ul><li>기록기: FPS 간격, 정지 시간 제외, 재시작 파일 분리, 기존 파일 보존, flush, 쓰기 실패 검사 통과.</li><li>실제 프로그램: CPU8프레임, GPU6프레임, 시작343의344프레임 각각 행 수·프레임·적용 여부·설정 확인.</li><li>화면 렌더링 포함4프레임 실행: rendered=1의 CSV 확인. UI 픽셀을 별도 자동 캡처해 확인한 것은 아님.</li><li>Release 빌드와 기존 GPU 계약 검사 통과. 기존 Model.cpp 경고는 남아 있으나 새 빌드 오류는 없음.</li></ul><p>기존 12월4일 코드 해설은 당시 코드 스냅샷이다. 이번 추가분은 MainApplication.cpp / MainApplication.h와 utils/FpsRecorder.h를 읽으면 된다. Git 커밋·푸시는 하지 않았다.</p>'''
 save('07_FPS','FPS_사용법.html',body)
 
-landing=u/'00_현재상황.html';s=landing.read_text(encoding='utf-8');marker='<h2>12월 10일 추가 확인</h2>'
-if marker not in s:
+landing=u/'00_현재상황.html';s=landing.read_text(encoding='utf-8') if landing.exists() else '';marker='<h2>12월 10일 추가 확인</h2>'
+if s and marker not in s:
  s=s.replace('<h2>1. 코드 해설 읽기</h2>',marker+'<p><a href="06_설정과변인통제/설정_목록과_변인통제.html">설정 목록·시작1/343 변인 통제</a> / <a href="04_GPU/2026-12-10_GPU_병목측정.html">GPU 병목 실측</a> / <a href="07_FPS/FPS_사용법.html">FPS 표시·자동 저장 사용법</a></p><h2>1. 코드 해설 읽기</h2>')
  landing.write_text(s,encoding='utf-8')
 rendered=list((out/'rendered_fps').glob('*/fps.csv'));assert len(rendered)==1

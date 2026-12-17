@@ -1,6 +1,6 @@
 from pathlib import Path
 import json,numpy as np,csv
-r=Path('F:/GIT - Graduation Project/2026-graduation-project');o=r/'experiments/2026-12-04/review'
+r=Path(__file__).resolve().parents[3];o=r/'experiments/2026-12-04/review'
 code=(o/'verify_cause.py').read_text(encoding='utf-8-sig');exec(code.split('results=[];arrays={}')[0])
 checks=[]
 for row in json.loads((o/'alternative_metrics.json').read_text()):
