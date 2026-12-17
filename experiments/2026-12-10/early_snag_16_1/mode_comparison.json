@@ -4,7 +4,7 @@
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16\\positions.npy"
   },
   {
     "mode": "16-1",
@@ -162,21 +162,21 @@
         "growth_mm": 0.10284484951226247
       }
     ],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1\\positions.npy"
   },
   {
     "mode": "16-1-1",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-1\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-1\\positions.npy"
   },
   {
     "mode": "16-1-2",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-2\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-2\\positions.npy"
   },
   {
     "mode": "16-1-3",
@@ -219,7 +219,7 @@
         "growth_mm": 2.6653144317418853
       }
     ],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-3\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-3\\positions.npy"
   },
   {
     "mode": "16-1-4",
@@ -246,7 +246,7 @@
         "growth_mm": 3.0058484134520533
       }
     ],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-4\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-4\\positions.npy"
   },
   {
     "mode": "16-1-5",
@@ -413,41 +413,41 @@
         "growth_mm": 0.05834511263880415
       }
     ],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-5\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-5\\positions.npy"
   },
   {
     "mode": "16-1-6",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-6\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-6\\positions.npy"
   },
   {
     "mode": "16-1-7",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-7\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-7\\positions.npy"
   },
   {
     "mode": "16-1-8",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-8\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-1-8\\positions.npy"
   },
   {
     "mode": "16-2",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\results\\gpu_strict\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\results\\gpu_strict\\positions.npy"
   },
   {
     "mode": "16-3",
     "stationary1622": [],
     "stuck_vertices": [],
     "events": [],
-    "source": "F:\\GIT - Graduation Project\\2026-graduation-project\\experiments\\2026-12-04\\review\\alternatives\\start1_16-3\\positions.npy"
+    "source": ".\\experiments\\2026-12-04\\review\\alternatives\\start1_16-3\\positions.npy"
   }
 ]

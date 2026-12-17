@@ -1,6 +1,6 @@
-F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-11-26\build\Release\lab.exe
-F:\GIT - Graduation Project\2026-graduation-project\MADYPG\collision_evidence_20261113
-F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-12-04\review\alternatives\start343_16-1-8
+.\experiments\2026-11-26\build\Release\lab.exe
+.\MADYPG\collision_evidence_20261113
+.\experiments\2026-12-04\review\alternatives\start343_16-1-8
 342
 658
 prod=16-1-8

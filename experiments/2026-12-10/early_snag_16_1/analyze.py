@@ -18,7 +18,7 @@ for m in ['16','16-1',*[f'16-1-{i}' for i in range(1,9)],'16-2','16-3']:
  path=A/f'start1_{m}/positions.npy'
  if m=='16-2':path=next((R/'experiments/2026-12-04').rglob('gpu_strict/positions.npy'))
  X=np.load(path)[:201].astype(float);ins=intervals(X);events=[r for r in ins if r['growth_mm']>.05]
- rows.append(dict(mode=m,stationary1622=[r for r in ins if r['vertex']==1622],stuck_vertices=sorted(set(r['vertex'] for r in events)),events=events,source=str(path)))
+ rows.append(dict(mode=m,stationary1622=[r for r in ins if r['vertex']==1622],stuck_vertices=sorted(set(r['vertex'] for r in events)),events=events,source=str(path.relative_to(R))))
  tracks[m]=X[:,[1622,1623,1625,756]]
 np.savez_compressed(P/'comparison_tracks.npz',**tracks);(P/'mode_comparison.json').write_text(json.dumps(rows,indent=2))
 base=np.load(A/'start1_16-1/positions.npy');release=np.stack([np.load(P/'release1622'/f'position_{f}.npy') for f in range(1,101)])

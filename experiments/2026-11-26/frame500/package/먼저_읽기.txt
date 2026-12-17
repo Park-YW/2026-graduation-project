@@ -12,7 +12,7 @@
    HTML·노트북 출력에는 실행 완료 결과가 저장되어 있음
 
 3. 실제 C++ 물리 계산 다시 실행
-   Git 폴더: F:\GIT - Graduation Project\2026-graduation-project
+   Git 폴더: .
    Git 폴더에서 아래 명령 실행:
    cmake -S experiments/2026-11-26 -B experiments/2026-11-26/build -G "Visual Studio 17 2022" -A x64
    cmake --build experiments/2026-11-26/build --config Release --target frame500_compare --parallel 4

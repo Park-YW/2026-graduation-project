@@ -1,6 +1,6 @@
 2026-12-04 Windows 후속 검증
-저장소: F:/GIT - Graduation Project/2026-graduation-project
-사용자 결과: D:/경희대/4-2/독립심화학습/12월 4일
+저장소: .
+사용자 결과: research-output/12월 4일
 초기 수정 전 소스 사본은 이전 커밋 2d67848의 before_gpu에서 확인할 수 있습니다. 실행 파일은 아래 명령으로 빌드합니다.
 
 빌드 (PowerShell, 저장소 루트):

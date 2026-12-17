@@ -7,7 +7,8 @@ def run(job):
  args=['mode=orig'] if mode=='original' else ['prod='+mode]
  start=time.perf_counter()
  with (out/(name+'.log')).open('w') as f:
-  p=subprocess.run([str(r/'experiments/2026-11-26/build/Release/lab.exe'),str(r/'MADYPG/collision_evidence_20261113'),str(d),str(fork),str(1000-fork),*args,'threads=1'],stdout=f,stderr=subprocess.STDOUT)
+  exe=Path('experiments/2026-11-26/build/Release/lab.exe')
+  p=subprocess.run([str(exe),str(Path('MADYPG/collision_evidence_20261113')),str(d.relative_to(r)),str(fork),str(1000-fork),*args,'threads=1'],executable=str(r/exe),cwd=r,stdout=f,stderr=subprocess.STDOUT)
  return {'name':name,'returncode':p.returncode,'seconds':time.perf_counter()-start}
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
  for future in concurrent.futures.as_completed([pool.submit(run,j) for j in jobs]):

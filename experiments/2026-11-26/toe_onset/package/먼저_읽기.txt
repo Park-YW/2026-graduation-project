@@ -50,7 +50,7 @@ experiments/2026-11-26/build/Release/toe_onset_compare.exe MADYPG/collision_evid
 python experiments/2026-11-26/toe_onset/analyze.py
 python experiments/2026-11-26/toe_onset/make_notebook.py
 
-Git 폴더: F:\GIT - Graduation Project\2026-graduation-project
+Git 폴더: .
 생산 코드의 충돌 알고리즘은 변경하지 않음.
 
 프레임별 시각화 추가

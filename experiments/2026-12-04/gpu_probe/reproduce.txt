@@ -5,7 +5,7 @@ Frozen-input needsContact comparison, not a replacement for the live solver.
 Production C++ collision sources and GUI executables are unchanged.
 
 Working directory
-F:/GIT - Graduation Project/2026-graduation-project
+.
 
 Build (Release, MSVC)
 cmake --build experiments/2026-11-26/build --config Release --target gpu_pair_capture gpu_sat_probe -- /m:1 /nodeReuse:false

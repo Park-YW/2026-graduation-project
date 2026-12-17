@@ -6,7 +6,8 @@ for trial in range(3):
  for name,args in cases[trial:]+cases[:trial]:
   d=out/f'{name}_{trial}';start=time.perf_counter()
   with (out/f'{name}_{trial}.log').open('w') as f:
-   p=subprocess.run([str(r/'experiments/2026-11-26/build/Release/gpu_face_replay.exe'),str(r/'MADYPG/collision_evidence_20261113'),str(d),'342','101',*args,'save=0','diag=0'],stdout=f,stderr=subprocess.STDOUT)
+   exe=Path('experiments/2026-11-26/build/Release/gpu_face_replay.exe')
+   p=subprocess.run([str(exe),str(Path('MADYPG/collision_evidence_20261113')),str(d.relative_to(r)),'342','101',*args,'save=0','diag=0'],executable=str(r/exe),cwd=r,stdout=f,stderr=subprocess.STDOUT)
   if p.returncode:raise RuntimeError((name,p.returncode))
   rows=list(csv.DictReader((d/'frames.csv').open()))[6:]
   result=dict(case=name,trial=trial,frames=len(rows),step_median_ms=statistics.median(float(x['step_ms']) for x in rows),hook_median_ms=statistics.median(float(x['hook_ms']) for x in rows))

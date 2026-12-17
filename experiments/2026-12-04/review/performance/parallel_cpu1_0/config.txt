@@ -1,6 +1,6 @@
-F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-11-26\build\Release\gpu_face_replay.exe
-F:\GIT - Graduation Project\2026-graduation-project\MADYPG\collision_evidence_20261113
-F:\GIT - Graduation Project\2026-graduation-project\experiments\2026-12-04\review\performance\parallel_cpu1_0
+.\experiments\2026-11-26\build\Release\gpu_face_replay.exe
+.\MADYPG\collision_evidence_20261113
+.\experiments\2026-12-04\review\performance\parallel_cpu1_0
 342
 101
 prod=16-2

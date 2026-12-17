@@ -1,6 +1,6 @@
 from pathlib import Path
 import shutil
-r=Path('F:/GIT - Graduation Project/2026-graduation-project');s=r/'MADYPG/src/mesh';o=r/'experiments/2026-12-04/review/before_gpu';o.mkdir(parents=True,exist_ok=True)
+r=Path(__file__).resolve().parents[3];s=r/'MADYPG/src/mesh';o=r/'experiments/2026-12-04/review/before_gpu';o.mkdir(parents=True,exist_ok=True)
 for rel in ['MADYPG/src/mesh/SweptFaceContact.h','MADYPG/src/mesh/PBDSimulation.cpp','MADYPG/src/mesh/FaceContactSchedule.h','MADYPG/src/MainApplication.cpp','MADYPG/src/CMakeLists.txt','experiments/2026-11-26/CMakeLists.txt','experiments/2026-12-04/claude/lab.cpp']:
  shutil.copy2(r/rel,o/rel.replace('/','__'))
 (s/'FaceContactGpu.h').write_text('''#pragma once
